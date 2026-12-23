@@ -1,0 +1,6 @@
+# Guardar cada archivo tal cual
+* -text
+*.asi binary
+*.dll binary
+*.dat binary
+*.png binary
