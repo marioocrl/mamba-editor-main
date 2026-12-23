@@ -1,27 +1,27 @@
-﻿# Mamba Editor - instalador. Lo que sustituye se guarda en MambaEditor\versiones y los registros, en MambaEditor\logs.
-#   sin nada     pregunta en la consola (la ventana es ventana.ps1)
-#   -Port, -Exe  dónde se instala: número de port o .exe de uno que está en otra carpeta
-#   -Idioma      es | en: idioma del editor y de estos mensajes; sin él se conserva el que haya
-#   -ViceHook    incluida | mantener: qué hacer si el port ya tiene otra versión; sin él, pregunta
-#   -Ffmpeg      instala ffmpeg con winget si falta
-#   -Ventana     lo usa ventana.ps1: cada mensaje sale con su clase delante
-# Salida: 0 instalado, 1 sin instalar, 3 instalado pero sin ffmpeg
-param([int]$Port = 0, [string]$Exe = '', [ValidateSet('', 'es', 'en')][string]$Idioma = '', [ValidateSet('', 'incluida', 'mantener')][string]$ViceHook = '', [switch]$Ffmpeg, [switch]$Ventana)
+﻿# Mamba Editor - installer. What it replaces is kept in MambaEditor\versions and the logs in MambaEditor\logs.
+#   no arguments  asks in the console (the window is window.ps1)
+#   -Port, -Exe   where to install: port number, or the .exe of one that is in another folder
+#   -Language     es | en: language of the editor and of these messages; without it, the current one is kept
+#   -ViceHook     included | keep: what to do if the port already has another version; without it, asks
+#   -Ffmpeg       installs ffmpeg with winget if it is missing
+#   -Window       used by window.ps1: every message is printed with its kind in front
+# Exit code: 0 installed, 1 not installed, 3 installed but without ffmpeg
+param([int]$Port = 0, [string]$Exe = '', [ValidateSet('', 'es', 'en')][string]$Language = '', [ValidateSet('', 'included', 'keep')][string]$ViceHook = '', [switch]$Ffmpeg, [switch]$Window)
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $src = $PSScriptRoot
-if (-not (Test-Path -LiteralPath (Join-Path $src 'comun.ps1'))) { Write-Host 'Falta comun.ps1. Descomprime la carpeta completa. / comun.ps1 is missing. Extract the whole folder.' -ForegroundColor Red; exit 1 }
-. (Join-Path $src 'comun.ps1')
-$lang = if ($Idioma) { $Idioma } else { Get-WindowsLanguage }
+if (-not (Test-Path -LiteralPath (Join-Path $src 'common.ps1'))) { Write-Host 'Falta common.ps1. Descomprime la carpeta completa. / common.ps1 is missing. Extract the whole folder.' -ForegroundColor Red; exit 1 }
+. (Join-Path $src 'common.ps1')
+$lang = if ($Language) { $Language } else { Get-WindowsLanguage }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 
-# clase: paso, info, aviso, error, fin
+# kind: step, info, warn, error, done
 function Say([string]$kind, [string]$text) {
-    if ($Ventana) { [Console]::WriteLine("@$kind $text"); return }
-    $color = @{ paso = 'Gray'; info = 'DarkGray'; aviso = 'Yellow'; error = 'Red'; fin = 'Green' }[$kind]
+    if ($Window) { [Console]::WriteLine("@$kind $text"); return }
+    $color = @{ step = 'Gray'; info = 'DarkGray'; warn = 'Yellow'; error = 'Red'; done = 'Green' }[$kind]
     Write-Host "  $text" -ForegroundColor $color
 }
-function Stop-Install([string]$text) { Say 'error' $text; if (-not $Ventana) { Write-Host (T '  Instalación detenida.' '  Installation stopped.') }; exit 1 }
+function Stop-Install([string]$text) { Say 'error' $text; if (-not $Window) { Write-Host (T '  Instalación detenida.' '  Installation stopped.') }; exit 1 }
 function Move-Aside([string]$p, [string]$suffix, [string]$dir = '') {
     if (Test-Path -LiteralPath $p) {
         $base = (Split-Path $p -Leaf) + $suffix
@@ -33,7 +33,7 @@ function Move-Aside([string]$p, [string]$suffix, [string]$dir = '') {
         $script:aside = Join-Path $dir $n
     }
 }
-# Deja solo los archivos más recientes de los que cumplen el patrón (la fecha va en el nombre)
+# Keeps only the most recent files that match the pattern (the date is in the name)
 function Limit-Files([string]$dir, [string]$pattern, [int]$max) {
     Get-ChildItem -LiteralPath $dir -File | Where-Object Name -match $pattern |
         Sort-Object Name -Descending | Select-Object -Skip $max | Remove-Item -Force
@@ -47,12 +47,12 @@ function Select-Exe {
     return $d.FileName
 }
 
-foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'ui', 'datos\anims.dat', 'datos\cutscenes.tsv', 'datos\eventos.tsv', 'datos\props.tsv', 'datos\estados.tsv', 'datos\ropa.tsv', 'datos\vehiculos.tsv', 'datos\vestuario.tsv', 'datos\idioma_es.tsv') {
+foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'ui', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\language_es.tsv') {
     if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Install (T "Falta $f. Descomprime la carpeta completa antes de instalar." "$f is missing. Extract the whole folder before installing.") }
 }
 $version = (Get-Item -LiteralPath (Join-Path $src 'MambaEditor.asi')).VersionInfo.FileVersion
 
-if (-not $Ventana) {
+if (-not $Window) {
     Write-Host ''
     Write-Host "  MAMBA EDITOR $version" -ForegroundColor Magenta
     Write-Host '  Mamba Studios'
@@ -60,11 +60,11 @@ if (-not $Ventana) {
 }
 $ask = -not $Port -and -not $Exe
 if ($ask) {
-    if (-not $Idioma) {
+    if (-not $Language) {
         Write-Host '  Idioma / Language:  1. Español   2. English'
         do { $answer = Read-Host '  1 / 2' } until ($answer -match '^\s*[12]\s*$')
-        $Idioma = if ([int]$answer -eq 2) { 'en' } else { 'es' }
-        $lang = $Idioma
+        $Language = if ([int]$answer -eq 2) { 'en' } else { 'es' }
+        $lang = $Language
         Write-Host ''
     }
     Write-Host (T '  ¿Qué port usas?' '  Which port do you use?')
@@ -96,37 +96,45 @@ if ($Exe) {
 
 if (Get-Process -Name larp, vodka, darner, game_scarlett_master -ErrorAction SilentlyContinue) { Stop-Install (T 'El juego está abierto. Ciérralo y vuelve a intentarlo.' 'The game is running. Close it and try again.') }
 
-Say 'paso' (T "Instalando en $mods" "Installing in $mods")
+Say 'step' (T "Instalando en $mods" "Installing in $mods")
 $asi = Join-Path $mods 'MambaEditor.asi'
 $data = Join-Path $mods 'MambaEditor'
 $logs = Join-Path $data 'logs'
-$versions = Join-Path $data 'versiones'
+$versions = Join-Path $data 'versions'
 $hook = Join-Path $mods 'ViceHook.dll'
 $newAsi = Join-Path $src 'MambaEditor.asi'
 $newHook = Join-Path $src 'ViceHook.dll'
 $old = ''
 try {
     New-Item -ItemType Directory -Force -Path $mods | Out-Null
-    if ((Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath (Join-Path $data 'ui'))) { Move-Aside $data ".antiguo-$stamp" }
+    if ((Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath (Join-Path $data 'ui'))) { Move-Aside $data ".old-$stamp" }
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'ui'), $logs, $versions | Out-Null
-    # ViceHook carga el editor. Si ya hay otra versión, decide el usuario.
-    if ((Get-HookState $mods) -eq 'otra') {
+    # Up to 0.9.1 the names were in Spanish. The editor renames the user's own files when it starts; here, the rest.
+    $before = Join-Path $data 'versiones'
+    if (Test-Path -LiteralPath $before) {
+        Get-ChildItem -LiteralPath $before -File | Where-Object { -not (Test-Path -LiteralPath (Join-Path $versions $_.Name)) } | Move-Item -Destination $versions
+        if (-not (Get-ChildItem -LiteralPath $before -Force)) { Remove-Item -LiteralPath $before }
+    }
+    foreach ($n in 'eventos.tsv', 'estados.tsv', 'ropa.tsv', 'vehiculos.tsv', 'vestuario.tsv', 'idioma_es.tsv', 'reabrir.ps1', 'logs\juego.log', 'logs\juego.log.err') { Remove-Item -LiteralPath (Join-Path $data $n) -Force -ErrorAction SilentlyContinue }
+    Get-ChildItem -LiteralPath (Join-Path $data 'ui') -File | Where-Object Name -match '^(tecla_\w+|carga_\d\d|camara|divisor_(claro|rosa)|fondo|pestana(_activa)?|velo|vineta)\.png$' | Remove-Item -Force
+    # ViceHook loads the editor. If there is already another version, the user decides.
+    if ((Get-HookState $mods) -eq 'other') {
         if (-not $ViceHook) {
-            Say 'aviso' (T 'Este port ya tiene otra versión de ViceHook. Mamba Editor está hecho con la incluida aquí.' 'This port already has another version of ViceHook. Mamba Editor is made with the one included here.')
-            $ViceHook = if ((Read-Host (T '  ¿Cambiarla por la incluida? La tuya se conserva renombrada (S/N)' '  Replace it with the included one? Yours is kept, renamed (Y/N)')) -match '^\s*[sSyY]') { 'incluida' } else { 'mantener' }
+            Say 'warn' (T 'Este port ya tiene otra versión de ViceHook. Mamba Editor está hecho con la incluida aquí.' 'This port already has another version of ViceHook. Mamba Editor is made with the one included here.')
+            $ViceHook = if ((Read-Host (T '  ¿Cambiarla por la incluida? La tuya se conserva renombrada (S/N)' '  Replace it with the included one? Yours is kept, renamed (Y/N)')) -match '^\s*[sSyY]') { 'included' } else { 'keep' }
         }
-        if ($ViceHook -eq 'incluida') { Move-Aside $hook ".$stamp" $versions }
+        if ($ViceHook -eq 'included') { Move-Aside $hook ".$stamp" $versions }
     }
     if (-not (Test-Path -LiteralPath $hook)) { Copy-Item -LiteralPath $newHook -Destination $hook }
 
-    # Los editores anteriores usan las mismas teclas
-    foreach ($n in 'Mamba.asi', 'EditorVI.asi') { Move-Aside (Join-Path $mods $n) ".desactivado-$stamp" $versions }
+    # Earlier editors use the same keys
+    foreach ($n in 'Mamba.asi', 'EditorVI.asi') { Move-Aside (Join-Path $mods $n) ".disabled-$stamp" $versions }
     foreach ($n in 'MARIO.asi', 'Kerosene.asi') {
-        if (Test-Path -LiteralPath (Join-Path $mods $n)) { Say 'aviso' (T "También está instalado $n y puede usar las mismas teclas." "$n is also installed and may use the same keys.") }
+        if (Test-Path -LiteralPath (Join-Path $mods $n)) { Say 'warn' (T "También está instalado $n y puede usar las mismas teclas." "$n is also installed and may use the same keys.") }
     }
 
-    # Los registros de versiones anteriores estaban sueltos: se recogen en logs. El último queda guardado con la fecha.
-    foreach ($n in 'MambaEditor.log', 'ffmpeg.log', 'juego.log', 'juego.log.err') {
+    # Logs of earlier versions were loose: they are collected in logs. The last one is kept with its date.
+    foreach ($n in 'MambaEditor.log', 'ffmpeg.log', 'game.log', 'game.log.err') {
         if (Test-Path -LiteralPath (Join-Path $data $n)) { Move-Item -LiteralPath (Join-Path $data $n) -Destination $logs -Force }
     }
     Get-ChildItem -LiteralPath $data -File | Where-Object Name -match '^MambaEditor\.log\.\d{8}-\d{6}' | Move-Item -Destination $logs -Force
@@ -134,16 +142,16 @@ try {
     Move-Aside (Join-Path $logs 'MambaEditor.log') ".$stamp"
     Limit-Files $logs '^MambaEditor\.log\.\d{8}-\d{6}' 10
     Copy-Item -Path (Join-Path $src 'ui\*.png') -Destination (Join-Path $data 'ui') -Force
-    Copy-Item -Path (Join-Path $src 'datos\*') -Destination $data -Force
-    # Idioma: se cambia solo esa línea de los ajustes. Si no hay archivo, el editor completa lo demás al abrirse.
-    if ($Idioma) {
+    Copy-Item -Path (Join-Path $src 'data\*') -Destination $data -Force
+    # Language: only that line of the settings is changed. Without a file, the editor fills in the rest when it starts.
+    if ($Language) {
         $ini = Join-Path $data 'mambaeditor.ini'
-        $enc = [Text.Encoding]::GetEncoding(28591)  # byte a byte: lo demás del archivo queda como esté
+        $enc = [Text.Encoding]::GetEncoding(28591)  # byte by byte: the rest of the file stays as it is
         $text = ''; $bom = ''
         if (Test-Path -LiteralPath $ini) { $text = $enc.GetString([IO.File]::ReadAllBytes($ini)) }
         if ($text.StartsWith("$([char]0xEF)$([char]0xBB)$([char]0xBF)", 'Ordinal')) { $bom = $text.Substring(0, 3); $text = $text.Substring(3) }
-        $line = [regex]'(?m)^[ \t]*idioma[ \t]*=[^\r\n]*'
-        if ($line.IsMatch($text)) { $text = $line.Replace($text, "idioma=$Idioma", 1) } else { $text = "idioma=$Idioma`r`n" + $text }
+        $line = [regex]'(?m)^[ \t]*(?:language|idioma)[ \t]*=[^\r\n]*'
+        if ($line.IsMatch($text)) { $text = $line.Replace($text, "language=$Language", 1) } else { $text = "language=$Language`r`n" + $text }
         [IO.File]::WriteAllBytes($ini, $enc.GetBytes($bom + $text))
     }
     if (Test-Path -LiteralPath $asi) { Move-Aside $asi ".$stamp" $versions; $old = $script:aside }
@@ -154,21 +162,21 @@ try {
     Limit-Files $versions '^MambaEditor\.asi\.\d{8}-\d{6}' 3
 } catch {
     if ($old -and (Test-Path -LiteralPath $old)) {
-        if (Test-Path -LiteralPath $asi) { Move-Item -LiteralPath $asi -Destination (Join-Path $versions "MambaEditor.asi.fallida-$stamp") }
+        if (Test-Path -LiteralPath $asi) { Move-Item -LiteralPath $asi -Destination (Join-Path $versions "MambaEditor.asi.failed-$stamp") }
         Move-Item -LiteralPath $old -Destination $asi
-        Say 'aviso' (T 'Se ha dejado la versión anterior.' 'The previous version has been restored.')
+        Say 'warn' (T 'Se ha dejado la versión anterior.' 'The previous version has been restored.')
     }
     Stop-Install "Error: $($_.Exception.Message)"
 }
 
-# ffmpeg solo hace falta para exportar vídeo: si no se puede instalar, el editor queda instalado igual
+# ffmpeg is only needed to export video: if it cannot be installed, the editor is installed anyway
 $code = 0
 $need = -not (Find-Ffmpeg $mods)
 if ($need -and $ask -and -not $Ffmpeg -and (Test-Winget)) {
     $Ffmpeg = (Read-Host (T '  Para exportar vídeo hace falta ffmpeg. ¿Instalarlo ahora? (S/N)' '  Exporting video needs ffmpeg. Install it now? (Y/N)')) -match '^\s*[sSyY]'
 }
 if ($need -and $Ffmpeg) {
-    Say 'paso' (T 'Descargando ffmpeg. Puede tardar unos minutos...' 'Downloading ffmpeg. This can take a few minutes...')
+    Say 'step' (T 'Descargando ffmpeg. Puede tardar unos minutos...' 'Downloading ffmpeg. This can take a few minutes...')
     $why = T 'este PC no tiene winget' 'this PC does not have winget'
     if (Test-Winget) {
         $ErrorActionPreference = 'Continue'
@@ -176,10 +184,10 @@ if ($need -and $Ffmpeg) {
         $why = "winget: 0x{0:X8}" -f $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
     }
-    if (-not (Find-Ffmpeg $mods)) { $code = 3; Say 'aviso' (T "No se ha podido instalar ffmpeg ($why). Sin él no se puede exportar vídeo." "Could not install ffmpeg ($why). Video export does not work without it.") }
+    if (-not (Find-Ffmpeg $mods)) { $code = 3; Say 'warn' (T "No se ha podido instalar ffmpeg ($why). Sin él no se puede exportar vídeo." "Could not install ffmpeg ($why). Video export does not work without it.") }
 }
-Say 'fin' (T "Mamba Editor $version instalado." "Mamba Editor $version installed.")
-if (-not $Ventana) {
+Say 'done' (T "Mamba Editor $version instalado." "Mamba Editor $version installed.")
+if (-not $Window) {
     Write-Host (T '  Abre el juego con tu launcher. F4: menú. F2: grabar. F1: noclip.' '  Open the game with your launcher. F4: menu. F2: record. F1: noclip.')
     Write-Host ''
 }

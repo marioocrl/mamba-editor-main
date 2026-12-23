@@ -1,19 +1,19 @@
-# Licencias de Mamba Editor
+# Mamba Editor licenses
 
 ## Mamba Editor
 
 **Copyright © 2026 Mamba Studios**
 
-Este copyright cubre el código, la interfaz y el arte propios de Mamba Editor. Las partes de otros autores que se indican
-a continuación conservan su copyright y su licencia.
+This copyright covers the code, interface and artwork made for Mamba Editor. The parts by other authors listed below keep
+their own copyright and license.
 
-| Componente | Titular | Licencia |
+| Component | Holder | License |
 |---|---|---|
 | [ViceHook](#vicehook) | Ethan Aldrich | MIT |
 | [Kerosene](#kerosene) | ACDevkit and the Kerosene contributors | MIT |
 | [OpenRage](#openrage) | OpenRage contributors | MIT |
-| [MinHook](#minhook) | Tsuda Kageyu y Vyacheslav Patkov | BSD de 2 cláusulas |
-| [GTA VI NativeDB](#gta-vi-nativedb) | ScriptHook VI (modpapi) y colaboradores | CC BY 4.0 |
+| [MinHook](#minhook) | Tsuda Kageyu and Vyacheslav Patkov | BSD 2-Clause |
+| [GTA VI NativeDB](#gta-vi-nativedb) | ScriptHook VI (modpapi) and contributors | CC BY 4.0 |
 
 ---
 
@@ -21,7 +21,7 @@ a continuación conservan su copyright y su licencia.
 
 **Copyright (c) 2026 Ethan Aldrich** · <https://github.com/0x000NULL/vicehook>
 
-Uso en Mamba Editor: `ViceHook.dll` y los archivos de su SDK (carga del mod, dibujo en pantalla y llamadas a las nativas).
+Use in Mamba Editor: `ViceHook.dll` and the files of its SDK (mod loading, on-screen drawing and native calls).
 
 ```text
 MIT License
@@ -54,8 +54,8 @@ sdk/inc/natives.h are under CC BY 4.0: see NOTICE.md.
 
 **Copyright (c) 2026 ACDevkit and the Kerosene contributors** · <https://github.com/ACDevkit/Kerosene> · <https://kerosene.gg>
 
-Uso en Mamba Editor: partes adaptadas en `hooks.cpp`, `core.cpp`, `looks.cpp` y `ui.cpp`, la tabla de nombres de ropa y la
-lista de vehículos.
+Use in Mamba Editor: adapted parts in `hooks.cpp`, `core.cpp`, `looks.cpp` and `ui.cpp`, the table of clothing names and the
+vehicle list.
 
 ```text
 MIT License
@@ -85,7 +85,7 @@ SOFTWARE.
 
 **Copyright (c) 2026 OpenRage contributors** · <https://github.com/ragetools/openrage>
 
-Uso en Mamba Editor: datos y nombres con los que se generan los catálogos de animaciones y eventos.
+Use in Mamba Editor: data and names used to generate the animation and event catalogues.
 
 ```text
 MIT License
@@ -116,7 +116,7 @@ SOFTWARE.
 **Copyright (C) 2009-2017 Tsuda Kageyu** · <https://github.com/TsudaKageyu/minhook>
 **Copyright (c) 2008-2009 Vyacheslav Patkov** (Hacker Disassembler Engine)
 
-Uso en Mamba Editor: incluido dentro de `ViceHook.dll`.
+Use in Mamba Editor: included inside `ViceHook.dll`.
 
 ```text
 MinHook - The Minimalistic API Hooking Library for x64/x86
@@ -204,10 +204,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## GTA VI NativeDB
 
-**ScriptHook VI (modpapi) y colaboradores** · <https://github.com/modpapi/scripthook-vi>
+**ScriptHook VI (modpapi) and contributors** · <https://github.com/modpapi/scripthook-vi>
 
-Uso en Mamba Editor: nombres y firmas de las nativas, a través de `natives.h`.
-Cambios: ViceHook convirtió la base de datos en funciones de C++.
+Use in Mamba Editor: names and signatures of the natives, through `natives.h`.
+Changes: ViceHook turned the database into C++ functions.
 Licencia: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 
 ```text
@@ -610,17 +610,17 @@ Creative Commons may be contacted at creativecommons.org.
 
 ---
 
-## Agradecimientos
+## Acknowledgements
 
-Proyectos y personas cuyo trabajo sirvió de referencia o de herramienta:
+Projects and people whose work served as a reference or a tool:
 
-- **Redemption Editor**, de rossignolli: <https://github.com/rossignolli/redemption-editor>
-- **VISE**, de letilav0: <https://github.com/letilav0/VISE>
-- **VI-Trainer**, de IkBrian: <https://github.com/IkBrian/VI-Trainer>
-- **vicerpf**, de Ethan Aldrich: <https://github.com/0x000NULL/vicerpf>
-- **KLVS and Z-ROX** y **Modmee** (<https://github.com/Modmee/modmee-character-editor>), por la investigación en la que se
-  apoya parte del código de Kerosene.
-- **ViceViewerVI** y **OpenVI-CE**, por la lista pública de nombres de modelos.
+- **Redemption Editor**, by rossignolli: <https://github.com/rossignolli/redemption-editor>
+- **VISE**, by letilav0: <https://github.com/letilav0/VISE>
+- **VI-Trainer**, by IkBrian: <https://github.com/IkBrian/VI-Trainer>
+- **vicerpf**, by Ethan Aldrich: <https://github.com/0x000NULL/vicerpf>
+- **KLVS and Z-ROX** and **Modmee** (<https://github.com/Modmee/modmee-character-editor>), for the research that part of
+  the Kerosene code builds on.
+- **ViceViewerVI** and **OpenVI-CE**, for the public list of model names.
 
-Grand Theft Auto y GTA VI son marcas de Take-Two Interactive. Mamba Editor no está afiliado a Rockstar Games ni a
+Grand Theft Auto and GTA VI are trademarks of Take-Two Interactive. Mamba Editor is not affiliated with Rockstar Games or
 Take-Two Interactive.
