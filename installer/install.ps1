@@ -15,13 +15,6 @@ if (-not (Test-Path -LiteralPath (Join-Path $src 'common.ps1'))) { Write-Host 'F
 $lang = if ($Language) { $Language } else { Get-WindowsLanguage }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 
-# kind: step, info, warn, error, done
-function Say([string]$kind, [string]$text) {
-    if ($Window) { [Console]::WriteLine("@$kind $text"); return }
-    $color = @{ step = 'Gray'; info = 'DarkGray'; warn = 'Yellow'; error = 'Red'; done = 'Green' }[$kind]
-    Write-Host "  $text" -ForegroundColor $color
-}
-function Stop-Install([string]$text) { Say 'error' $text; if (-not $Window) { Write-Host (T '  Instalación detenida.' '  Installation stopped.') }; exit 1 }
 function Move-Aside([string]$p, [string]$suffix, [string]$dir = '') {
     if (Test-Path -LiteralPath $p) {
         $base = (Split-Path $p -Leaf) + $suffix
@@ -38,26 +31,13 @@ function Limit-Files([string]$dir, [string]$pattern, [int]$max) {
     Get-ChildItem -LiteralPath $dir -File | Where-Object Name -match $pattern |
         Sort-Object Name -Descending | Select-Object -Skip $max | Remove-Item -Force
 }
-function Select-Exe {
-    Add-Type -AssemblyName System.Windows.Forms
-    $d = New-Object System.Windows.Forms.OpenFileDialog
-    $d.Title = T 'Elige el .exe de tu port (larp.exe, vodka.exe, darner.exe u otro)' 'Choose the .exe of your port (larp.exe, vodka.exe, darner.exe or another)'
-    $d.Filter = T 'Port de GTA VI|larp.exe;vodka.exe;darner.exe|Otro port|*.exe' 'GTA VI port|larp.exe;vodka.exe;darner.exe|Another port|*.exe'
-    if ($d.ShowDialog() -ne 'OK') { Stop-Install (T 'No has elegido ningún archivo.' 'No file was chosen.') }
-    return $d.FileName
-}
 
 foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'ui', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\language_es.tsv') {
-    if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Install (T "Falta $f. Descomprime la carpeta completa antes de instalar." "$f is missing. Extract the whole folder before installing.") }
+    if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Here (T "Falta $f. Descomprime la carpeta completa antes de instalar." "$f is missing. Extract the whole folder before installing.") }
 }
 $version = (Get-Item -LiteralPath (Join-Path $src 'MambaEditor.asi')).VersionInfo.FileVersion
 
-if (-not $Window) {
-    Write-Host ''
-    Write-Host "  MAMBA EDITOR $version" -ForegroundColor Magenta
-    Write-Host '  Mamba Studios'
-    Write-Host ''
-}
+Show-Title $version
 $ask = -not $Port -and -not $Exe
 if ($ask) {
     if (-not $Language) {
@@ -67,34 +47,10 @@ if ($ask) {
         $lang = $Language
         Write-Host ''
     }
-    Write-Host (T '  ¿Qué port usas?' '  Which port do you use?')
-    Write-Host ''
-    for ($i = 0; $i -lt $ports.Count; $i++) {
-        $color = 'DarkGray'; $mark = ''
-        if (Test-Port $ports[$i]) { $color = 'Green'; $mark = T '  (encontrado en este PC)' '  (found on this PC)' }
-        Write-Host ("  {0}. {1}{2}" -f ($i + 1), $ports[$i].Name, $mark) -ForegroundColor $color
-    }
-    Write-Host (T '  6. Está en otra carpeta: elegir su .exe' '  6. It is in another folder: choose its .exe')
-    Write-Host (T '  0. Salir' '  0. Exit')
-    Write-Host ''
-    do { $answer = Read-Host (T '  Número' '  Number') } until ($answer -match '^\s*[0-6]\s*$')
-    $Port = [int]$answer
-    if ($Port -eq 0) { exit 0 }
+    $Port = Read-Port (T '¿Qué port usas?' 'Which port do you use?') { Test-Port $args[0] } (T 'encontrado en este PC' 'found on this PC')
 }
-if ($Port -eq 6 -and -not $Exe) { $Exe = Select-Exe }
-if ($Exe) {
-    if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) { Stop-Install (T "No existe: $Exe" "It does not exist: $Exe") }
-    $mods = Get-ModsFromExe $Exe
-} else {
-    if ($Port -lt 1 -or $Port -gt $ports.Count) { Stop-Install (T 'Ese port no está en la lista.' 'That port is not in the list.') }
-    $p = $ports[$Port - 1]
-    if (-not (Test-Port $p)) {
-        Stop-Install (T "No encuentro $($p.Name) en su carpeta habitual. Elige su .exe con la opción 6." "$($p.Name) is not in its usual folder. Choose its .exe with option 6.")
-    }
-    $mods = Join-Path $local $p.Mods
-}
-
-if (Get-Process -Name larp, vodka, darner, game_scarlett_master -ErrorAction SilentlyContinue) { Stop-Install (T 'El juego está abierto. Ciérralo y vuelve a intentarlo.' 'The game is running. Close it and try again.') }
+$mods = Resolve-Mods $Port $Exe
+Assert-GameClosed
 
 Say 'step' (T "Instalando en $mods" "Installing in $mods")
 $asi = Join-Path $mods 'MambaEditor.asi'
@@ -107,7 +63,8 @@ $newHook = Join-Path $src 'ViceHook.dll'
 $old = ''
 try {
     New-Item -ItemType Directory -Force -Path $mods | Out-Null
-    if ((Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath (Join-Path $data 'ui'))) { Move-Aside $data ".old-$stamp" }
+    # A MambaEditor folder without images or settings is not from this editor. After uninstalling, the settings may be there: they are kept.
+    if ((Test-Path -LiteralPath $data) -and -not ('ui', 'mambaeditor.ini' | Where-Object { Test-Path -LiteralPath (Join-Path $data $_) })) { Move-Aside $data ".old-$stamp" }
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'ui'), $logs, $versions | Out-Null
     # Up to 0.9.1 the names were in Spanish. The editor renames the user's own files when it starts; here, the rest.
     $before = Join-Path $data 'versiones'
@@ -115,7 +72,7 @@ try {
         Get-ChildItem -LiteralPath $before -File | Where-Object { -not (Test-Path -LiteralPath (Join-Path $versions $_.Name)) } | Move-Item -Destination $versions
         if (-not (Get-ChildItem -LiteralPath $before -Force)) { Remove-Item -LiteralPath $before }
     }
-    foreach ($n in 'eventos.tsv', 'estados.tsv', 'ropa.tsv', 'vehiculos.tsv', 'vestuario.tsv', 'idioma_es.tsv', 'reabrir.ps1', 'logs\juego.log', 'logs\juego.log.err') { Remove-Item -LiteralPath (Join-Path $data $n) -Force -ErrorAction SilentlyContinue }
+    foreach ($n in $oldDataFiles + @('logs\juego.log', 'logs\juego.log.err')) { Remove-Item -LiteralPath (Join-Path $data $n) -Force -ErrorAction SilentlyContinue }
     Get-ChildItem -LiteralPath (Join-Path $data 'ui') -File | Where-Object Name -match '^(tecla_\w+|carga_\d\d|camara|divisor_(claro|rosa)|fondo|pestana(_activa)?|velo|vineta)\.png$' | Remove-Item -Force
     # ViceHook loads the editor. If there is already another version, the user decides.
     if ((Get-HookState $mods) -eq 'other') {
@@ -166,7 +123,7 @@ try {
         Move-Item -LiteralPath $old -Destination $asi
         Say 'warn' (T 'Se ha dejado la versión anterior.' 'The previous version has been restored.')
     }
-    Stop-Install "Error: $($_.Exception.Message)"
+    Stop-Here "Error: $($_.Exception.Message)"
 }
 
 # ffmpeg is only needed to export video: if it cannot be installed, the editor is installed anyway

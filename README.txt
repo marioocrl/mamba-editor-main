@@ -18,8 +18,16 @@ by themselves the first time you open the game.
 If the window does not open, follow the steps in the console. You can also open it with: "Install Mamba Editor.bat" console
 
 LANGUAGE
-Spanish or English. Choose it when installing, or change it in the F4 menu, under Language, without restarting the game.
+Spanish or English. Choose it when installing. To change it, install again and choose the other one: your settings are kept.
 Names of animations, cutscenes, events, weapons and vehicles are not translated: they are the game's own.
+
+UNINSTALL
+Close the game and open "Uninstall Mamba Editor.bat". Choose your port and press Uninstall.
+- Your clips and videos are never deleted.
+- Your settings, favorites and saved clothes and vehicles are kept unless you check their box.
+- ViceHook is deleted too, unless other mods are installed: they may need it. You can change it with its box.
+- ffmpeg is not removed. To do it: winget uninstall ffmpeg
+From the console: "Uninstall Mamba Editor.bat" console
 
 KEYS
 F4  Open the menu

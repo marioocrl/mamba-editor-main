@@ -1,9 +1,11 @@
-﻿# Mamba Editor - installer window: language, port and dependencies. It installs with install.ps1, in another process so that
-# the window does not freeze. If it cannot be opened, the console installer takes over.
-#   -NoShow  prepares the window without showing it (to check it)
-param([switch]$NoShow)
+﻿# Mamba Editor - window of the installer (language, port and dependencies) and of the uninstaller (port and what else to delete).
+# The work is done by install.ps1 or uninstall.ps1, in another process so that the window does not freeze. If it cannot be opened,
+# the same script takes over in a console.
+#   -Uninstall  window of the uninstaller
+#   -NoShow     prepares the window without showing it (to check it)
+param([switch]$Uninstall, [switch]$NoShow)
 $ErrorActionPreference = 'Stop'
-$console = Join-Path $PSScriptRoot 'install.ps1'
+$console = Join-Path $PSScriptRoot $(if ($Uninstall) { 'uninstall.ps1' } else { 'install.ps1' })
 try {
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -87,7 +89,7 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
         <TextBlock x:Name="Version" HorizontalAlignment="Center" FontSize="12" Foreground="#C8C8D0" Margin="0,6,0,0"/>
         <StackPanel x:Name="Options">
           <TextBlock x:Name="TLanguage" Style="{StaticResource Heading}" Margin="2,6,0,6"/>
-          <UniformGrid Columns="2">
+          <UniformGrid x:Name="Languages" Columns="2">
             <RadioButton x:Name="Es" GroupName="language" Style="{StaticResource Option}" Content="Español" HorizontalContentAlignment="Center" Margin="0,0,1,0"/>
             <RadioButton x:Name="En" GroupName="language" Style="{StaticResource Option}" Content="English" HorizontalContentAlignment="Center" Margin="1,0,0,0"/>
           </UniformGrid>
@@ -108,7 +110,7 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
 "@
 $win = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in 'Frame', 'Logo', 'Version', 'Options', 'TLanguage', 'Es', 'En', 'TPort', 'Ports', 'TDep', 'Hook', 'Ff', 'Status', 'Bar', 'Install', 'Close') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Frame', 'Logo', 'Version', 'Options', 'TLanguage', 'Languages', 'Es', 'En', 'TPort', 'Ports', 'TDep', 'Hook', 'Ff', 'Status', 'Bar', 'Install', 'Close') { $ui[$n] = $win.FindName($n) }
 function Get-Image([string]$name) {
     $b = New-Object Windows.Media.Imaging.BitmapImage
     $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.UriSource = New-Object Uri (Join-Path $PSScriptRoot "ui\$name.png"); $b.EndInit()
@@ -118,14 +120,15 @@ $back = New-Object Windows.Media.ImageBrush (Get-Image 'background')
 $back.Stretch = 'UniformToFill'
 $ui.Frame.Background = $back
 $ui.Logo.Source = Get-Image 'logo'
-$ui.Version.Text = "$version  ·  Mamba Studios"
+$ui.Version.Text = if ($Uninstall) { 'Mamba Studios' } else { "$version  ·  Mamba Studios" }
+if ($Uninstall) { $ui.TLanguage.Visibility = 'Collapsed'; $ui.Languages.Visibility = 'Collapsed' }
 
 # ---- state ----
-$st = @{ Mods = ''; Exe = ''; Port = 0; Hook = ''; Ffmpeg = $false; Winget = (Test-Winget); Proc = $null; Read = $null; Done = $false; Step = ''; Warn = @(); Error = '' }
+$st = @{ Mods = ''; Exe = ''; Port = 0; Hook = ''; Ffmpeg = $false; Winget = (Test-Winget); Others = @(); Proc = $null; Read = $null; Done = $false; Step = ''; Warn = @(); Error = '' }
 $rows = @(); $found = @()
 foreach ($p in $ports) {
     $r = New-Object Windows.Controls.RadioButton
-    $r.Style = $win.FindResource('Option'); $r.GroupName = 'port'; $r.Content = $p.Name; $r.IsEnabled = Test-Port $p; $found += $r.IsEnabled
+    $r.Style = $win.FindResource('Option'); $r.GroupName = 'port'; $r.Content = $p.Name; $r.IsEnabled = (Test-Port $p) -and (-not $Uninstall -or (Get-EditorState (Join-Path $local $p.Mods))); $found += $r.IsEnabled
     [void]$ui.Ports.Children.Add($r); $rows += $r
 }
 $other = New-Object Windows.Controls.RadioButton
@@ -136,26 +139,53 @@ function Show-Status([string]$text, [string]$color = '#F9F9F9') {
     $ui.Status.Text = $text
     $ui.Status.Foreground = (New-Object Windows.Media.BrushConverter).ConvertFromString($color)
 }
+function Update-Button { $ui.Install.Content = if ($st.Done) { T 'Cerrar' 'Close' } elseif ($Uninstall) { T 'Desinstalar' 'Uninstall' } else { T 'Instalar' 'Install' } }
 function Update-Texts {
     $ui.TLanguage.Text = T 'Idioma' 'Language'
-    $ui.TPort.Text = T 'Port donde se instala' 'Port to install to'
-    $ui.TDep.Text = T 'Dependencias' 'Dependencies'
-    for ($i = 0; $i -lt $rows.Count; $i++) { $rows[$i].Tag = if ($found[$i]) { T 'Encontrado' 'Found' } else { T 'No está en este PC' 'Not on this PC' } }
+    for ($i = 0; $i -lt $rows.Count; $i++) {
+        $rows[$i].Tag = if (-not (Test-Port $ports[$i])) { T 'No está en este PC' 'Not on this PC' } elseif (-not $Uninstall) { T 'Encontrado' 'Found' } else {
+            switch (Get-EditorState (Join-Path $local $ports[$i].Mods)) { 'full' { T 'Instalado' 'Installed' } 'settings' { T 'Solo quedan los ajustes' 'Only the settings are left' } default { T 'No instalado' 'Not installed' } }
+        }
+    }
     $other.Content = T 'Otra carpeta...' 'Another folder...'
     $other.Tag = if ($st.Exe) { $e = $st.Exe; if ($e.Length -gt 38) { '...' + $e.Substring($e.Length - 38) } else { $e } } else { T 'Elegir su .exe' 'Choose its .exe' }
+    if ($Uninstall) { Update-UninstallTexts; return }
+    $ui.TPort.Text = T 'Port donde se instala' 'Port to install to'
+    $ui.TDep.Text = T 'Dependencias' 'Dependencies'
     $ui.Hook.Tag = switch ($st.Hook) { 'same' { T 'Ya instalado' 'Already installed' } 'other' { T 'Hay otra versión: cambiarla' 'Another version found: replace it' } default { T 'Incluido' 'Included' } }
     $ui.Hook.ToolTip = if ($st.Hook -eq 'other') { T 'La tuya se guarda en MambaEditor\versions' 'Yours is kept in MambaEditor\versions' }
     $ui.Ff.Tag = if ($st.Ffmpeg) { T 'Ya instalado' 'Already installed' } elseif ($st.Winget) { T 'Para exportar vídeo · descarga unos 260 MB' 'To export video · downloads about 260 MB' } else { T 'Para exportar vídeo · instálalo desde ffmpeg.org' 'To export video · install it from ffmpeg.org' }
-    $ui.Install.Content = if ($st.Done) { T 'Cerrar' 'Close' } else { T 'Instalar' 'Install' }
+    Update-Button
     if (-not $st.Proc -and -not $st.Done) {
         if ($st.Mods) { Show-Status $st.Mods '#C8C8D0' } else { Show-Status (T 'Elige tu port para continuar.' 'Choose your port to continue.') '#C8C8D0' }
     }
+}
+function Update-UninstallTexts {
+    $ui.TPort.Text = T 'Port del que se quita' 'Port to remove it from'
+    $ui.TDep.Text = T 'Borrar también' 'Also delete'
+    $ui.Ff.Content = T 'Ajustes, favoritos, ropa y vehículos guardados' 'Settings, favorites, saved clothes and vehicles'
+    $ui.Hook.Tag = if (-not $st.Hook) { T 'No está instalado' 'Not installed' } elseif ($st.Others) { T 'Lo pueden usar otros mods' 'Other mods may use it' } elseif ($st.Hook -eq 'other') { T 'Es otra versión, no la incluida' 'Another version, not the included one' } else { T 'Ningún otro mod lo usa' 'No other mod uses it' }
+    $ui.Hook.ToolTip = if ($st.Others) { $st.Others -join ', ' }
+    Update-Button
+    if ($st.Proc -or $st.Done) { return }
+    if (-not $st.Mods) { Show-Status (T 'Elige el port del que quieres quitar el menú.' 'Choose the port you want to remove the menu from.') '#C8C8D0' }
+    elseif (-not (Get-EditorState $st.Mods)) { Show-Status (T "Mamba Editor no está instalado en $($st.Mods)" "Mamba Editor is not installed in $($st.Mods)") '#FFD98A' }
+    else { Show-Status ($st.Mods + "`n" + (T 'Tus clips y vídeos no se borran.' 'Your clips and videos are not deleted.')) '#C8C8D0' }
 }
 # Choosing a port checks which dependencies it is missing
 function Set-Target([int]$port, [string]$exe) {
     $st.Port = $port; $st.Exe = $exe
     $st.Mods = if ($exe) { Get-ModsFromExe $exe } elseif ($port) { Join-Path $local $ports[$port - 1].Mods } else { '' }
     $st.Hook = if ($st.Mods) { Get-HookState $st.Mods } else { '' }
+    if ($Uninstall) {
+        # Same rule as uninstall.ps1: ViceHook only goes if it is the included one and no other mod can need it
+        $st.Others = @(if ($st.Mods) { Get-OtherMods $st.Mods })
+        $ui.Hook.IsEnabled = [bool]$st.Hook
+        $ui.Hook.IsChecked = $st.Hook -eq 'same' -and -not $st.Others
+        $ui.Install.IsEnabled = $st.Mods -and (Get-EditorState $st.Mods)
+        Update-Texts
+        return
+    }
     $had = $st.Ffmpeg
     $st.Ffmpeg = [bool](Find-Ffmpeg $st.Mods)
     $ui.Hook.IsChecked = $true; $ui.Hook.IsEnabled = $st.Hook -eq 'other'
@@ -176,9 +206,11 @@ function Select-Other {
 
 # ---- install ----
 function Start-Install {
-    $a = "-NoProfile -ExecutionPolicy Bypass -File `"$console`" -Window -Language $lang -ViceHook $(if ($ui.Hook.IsChecked) { 'included' } else { 'keep' })"
+    $a = "-NoProfile -ExecutionPolicy Bypass -File `"$console`" -Window -Language $lang -ViceHook "
+    $a += if (-not $ui.Hook.IsChecked) { 'keep' } elseif ($Uninstall) { 'delete' } else { 'included' }
+    if ($Uninstall) { $a += " -Settings $(if ($ui.Ff.IsChecked) { 'delete' } else { 'keep' })" }
     $a += if ($st.Exe) { " -Exe `"$($st.Exe)`"" } else { " -Port $($st.Port)" }
-    if ($ui.Ff.IsChecked -and -not $st.Ffmpeg) { $a += ' -Ffmpeg' }
+    if (-not $Uninstall -and $ui.Ff.IsChecked -and -not $st.Ffmpeg) { $a += ' -Ffmpeg' }
     $i = New-Object Diagnostics.ProcessStartInfo (Join-Path $PSHOME 'powershell.exe'), $a
     $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true; $i.StandardOutputEncoding = [Text.Encoding]::UTF8
     $st.Step = ''; $st.Error = ''; $st.Warn = @()
@@ -186,7 +218,7 @@ function Start-Install {
     $st.Read = $st.Proc.StandardOutput.ReadLineAsync()
     $ui.Options.IsEnabled = $false; $ui.Install.IsEnabled = $false
     $ui.Bar.Visibility = 'Visible'; $ui.Bar.IsIndeterminate = $true
-    Show-Status (T 'Instalando...' 'Installing...')
+    Show-Status $(if ($Uninstall) { T 'Desinstalando...' 'Uninstalling...' } else { T 'Instalando...' 'Installing...' })
     $timer.Start()
 }
 function Complete-Install([int]$code) {
@@ -199,13 +231,15 @@ function Complete-Install([int]$code) {
         $st.Done = $true
         $st.Hook = Get-HookState $st.Mods; $st.Ffmpeg = [bool](Find-Ffmpeg $st.Mods)
         Update-Texts
-        Show-Status ((T 'Instalado. Abre el juego con tu launcher y pulsa F4 para ver el menú.' 'Installed. Open the game with your launcher and press F4 to see the menu.') + $warn) $(if ($warn) { '#FFD98A' } else { '#9BE8A8' })
+        if ($Uninstall) { $good = (T 'Desinstalado. Tus clips y vídeos no se han tocado.' 'Uninstalled. Your clips and videos have not been touched.') }
+        else { $good = (T 'Instalado. Abre el juego con tu launcher y pulsa F4 para ver el menú.' 'Installed. Open the game with your launcher and press F4 to see the menu.') }
+        Show-Status ($good + $warn) $(if ($warn) { '#FFD98A' } else { '#9BE8A8' })
     } else {
         $ui.Options.IsEnabled = $true
-        $why = if ($st.Error) { $st.Error } else { T "No se ha podido instalar (código $code)." "Could not install (code $code)." }
+        $why = if ($st.Error) { $st.Error } else { T "No se ha podido terminar (código $code)." "Could not finish (code $code)." }
         Show-Status ($why + $warn) '#FF9A9A'
     }
-    $ui.Install.Content = if ($st.Done) { T 'Cerrar' 'Close' } else { T 'Instalar' 'Install' }
+    Update-Button
 }
 $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromMilliseconds(80)
@@ -243,6 +277,6 @@ if ($NoShow) { return }
 [void]$win.ShowDialog()
 } catch {
     if ($NoShow) { throw }
-    # No window: the same installer, in a visible console
+    # No window: the same script, in a visible console
     Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$console`""
 }
