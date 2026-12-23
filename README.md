@@ -24,6 +24,11 @@ The installer includes ViceHook. Exporting video needs ffmpeg: if you do not hav
 
 **Update:** repeat the same steps with the new zip. Your settings and clips are kept.
 
+**Language:** to change it, install again and choose the other one.
+
+**Uninstall:** close the game, open `Uninstall Mamba Editor.bat` and choose your port. Your clips and videos are never deleted, and your settings
+are kept unless you check their box.
+
 ### Ports
 
 | Port | Status |
