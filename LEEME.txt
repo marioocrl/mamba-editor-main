@@ -1,0 +1,57 @@
+﻿MAMBA EDITOR
+Mamba Studios
+
+Editor de repeticiones para GTA VI (versión de Xbox 1.0.2.1).
+
+INSTALAR
+1. Cierra el juego.
+2. Abre "Instalar Mamba Editor.bat".
+3. Escribe el número de tu port. Los que se han encontrado en el PC salen en verde.
+   Si el tuyo está en otra carpeta, elige la opción 6 y selecciona larp.exe, vodka.exe o darner.exe.
+4. Abre el juego con tu launcher de siempre.
+
+El instalador incluye todo lo necesario (también ViceHook, que es quien carga el editor).
+Lo que sustituye lo guarda con la fecha en mods\MambaEditor\versiones (las 3 últimas).
+Para actualizar, repite los mismos pasos. Tus ajustes y tus clips se conservan.
+
+TECLAS
+F4  Abrir el menú
+F2  Empezar a grabar y guardar
+F3  Descartar la grabación
+F1  Noclip (activar y salir)
+
+NOCLIP
+W A S D y ratón para volar, E y Q para subir y bajar, Mayús más rápido, Alt más lento.
+La rueda del ratón cambia la velocidad. Al salir te quedas en el suelo que haya debajo.
+
+ANIMATIONS & CUTSCENES (dentro del menú F4)
+Intro  Reproducir            F  Añadir o quitar de favoritos
+B      Buscar por nombre     X  Parar
+L      Repetir la animación en bucle
+T      En los eventos, ir al sitio donde ocurre
+Flechas izquierda y derecha: en los eventos, pasar de categoría. RePág y AvPág: avanzar de diez en diez.
+Los nombres son los del juego. Los favoritos se guardan en mods\MambaEditor\favoritos.txt.
+
+KEYFRAMES (marcadores)
+En la línea de tiempo, pulsa un marcador con el ratón y arrástralo. No puede pasar a los que tiene al lado.
+
+DÓNDE SE GUARDA TODO
+Clips y proyectos   Escritorio\Mamba Editor\clips
+Vídeos exportados   Vídeos\Mamba Editor
+Ajustes             mods\MambaEditor\mambaeditor.ini (en la carpeta de tu port)
+
+CAMBIAR LA CARPETA DE LOS VÍDEOS
+Abre mambaeditor.ini con el Bloc de notas y escribe la ruta en carpeta_exportar. Ejemplo:
+carpeta_exportar=D:\Videos\GTA VI
+Guarda el archivo. No hace falta reiniciar el juego. Si la carpeta no existe, se crea.
+
+EXPORTAR VÍDEO
+Hace falta ffmpeg. Se instala abriendo una ventana de comandos y escribiendo:
+winget install ffmpeg
+
+PORTS
+LarpCity es el port en el que se prueba el editor. En Vodka, Vodka-RDNA, Larp More Better y Darner
+esta versión todavía no se ha probado.
+
+SI ALGO FALLA
+Envía el archivo mods\MambaEditor\logs\MambaEditor.log de la carpeta de tu port.
