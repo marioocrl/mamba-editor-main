@@ -58,7 +58,7 @@ Left and right arrows: in events, change category. PgUp and PgDn: move ten at a 
 Favorites are saved in mods\MambaEditor\favorites.txt.
 
 FREE CAMERA (in the clip editor)
-W A S D and mouse to move, Q goes up and E goes down.
+W A S D and mouse to move, E goes up and Q goes down.
 
 MARKERS
 In the timeline, press a marker with the mouse and drag it. It cannot pass the ones next to it.
