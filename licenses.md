@@ -54,7 +54,7 @@ sdk/inc/natives.h are under CC BY 4.0: see NOTICE.md.
 
 **Copyright (c) 2026 ACDevkit and the Kerosene contributors** · <https://github.com/ACDevkit/Kerosene> · <https://kerosene.gg>
 
-Use in Mamba Editor: adapted parts in `hooks.cpp`, `core.cpp`, `looks.cpp` and `ui.cpp`, the table of clothing names and the
+Use in Mamba Editor: adapted parts in `hooks.cpp`, `core.cpp`, `looks.cpp`, `spawn.cpp` and `ui.cpp`, the table of clothing names and the
 vehicle list.
 
 ```text

@@ -32,7 +32,7 @@ function Limit-Files([string]$dir, [string]$pattern, [int]$max) {
         Sort-Object Name -Descending | Select-Object -Skip $max | Remove-Item -Force
 }
 
-foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'ui', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\language_es.tsv') {
+foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\language_es.tsv') {
     if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Here (T "Falta $f. Descomprime la carpeta completa antes de instalar." "$f is missing. Extract the whole folder before installing.") }
 }
 $version = (Get-Item -LiteralPath (Join-Path $src 'MambaEditor.asi')).VersionInfo.FileVersion
@@ -63,9 +63,9 @@ $newHook = Join-Path $src 'ViceHook.dll'
 $old = ''
 try {
     New-Item -ItemType Directory -Force -Path $mods | Out-Null
-    # A MambaEditor folder without images or settings is not from this editor. After uninstalling, the settings may be there: they are kept.
-    if ((Test-Path -LiteralPath $data) -and -not ('ui', 'mambaeditor.ini' | Where-Object { Test-Path -LiteralPath (Join-Path $data $_) })) { Move-Aside $data ".old-$stamp" }
-    New-Item -ItemType Directory -Force -Path (Join-Path $data 'ui'), $logs, $versions | Out-Null
+    # A MambaEditor folder without our data or settings is not from this editor. After uninstalling, the settings may be there: they are kept.
+    if ((Test-Path -LiteralPath $data) -and -not ('ui', 'mambaeditor.ini', 'language_es.tsv' | Where-Object { Test-Path -LiteralPath (Join-Path $data $_) })) { Move-Aside $data ".old-$stamp" }
+    New-Item -ItemType Directory -Force -Path $logs, $versions | Out-Null
     # Up to 0.9.1 the names were in Spanish. The editor renames the user's own files when it starts; here, the rest.
     $before = Join-Path $data 'versiones'
     if (Test-Path -LiteralPath $before) {
@@ -73,7 +73,12 @@ try {
         if (-not (Get-ChildItem -LiteralPath $before -Force)) { Remove-Item -LiteralPath $before }
     }
     foreach ($n in $oldDataFiles + @('logs\juego.log', 'logs\juego.log.err')) { Remove-Item -LiteralPath (Join-Path $data $n) -Force -ErrorAction SilentlyContinue }
-    Get-ChildItem -LiteralPath (Join-Path $data 'ui') -File | Where-Object Name -match '^(tecla_\w+|carga_\d\d|camara|divisor_(claro|rosa)|fondo|pestana(_activa)?|velo|vineta)\.png$' | Remove-Item -Force
+    # Up to 0.9.4 the images were loose files. Now they are inside MambaEditor.asi.
+    $ui = Join-Path $data 'ui'
+    if (Test-Path -LiteralPath $ui) {
+        Get-ChildItem -LiteralPath $ui -File | Where-Object Name -match $imagePattern | Remove-Item -Force
+        if (-not (Get-ChildItem -LiteralPath $ui -Force)) { Remove-Item -LiteralPath $ui }
+    }
     # ViceHook loads the editor. If there is already another version, the user decides.
     if ((Get-HookState $mods) -eq 'other') {
         if (-not $ViceHook) {
@@ -98,19 +103,9 @@ try {
     Get-ChildItem -LiteralPath $mods -File | Where-Object Name -match '^MambaEditor\.asi\.\d{8}-\d{6}' | Move-Item -Destination $versions -Force
     Move-Aside (Join-Path $logs 'MambaEditor.log') ".$stamp"
     Limit-Files $logs '^MambaEditor\.log\.\d{8}-\d{6}' 10
-    Copy-Item -Path (Join-Path $src 'ui\*.png') -Destination (Join-Path $data 'ui') -Force
     Copy-Item -Path (Join-Path $src 'data\*') -Destination $data -Force
     # Language: only that line of the settings is changed. Without a file, the editor fills in the rest when it starts.
-    if ($Language) {
-        $ini = Join-Path $data 'mambaeditor.ini'
-        $enc = [Text.Encoding]::GetEncoding(28591)  # byte by byte: the rest of the file stays as it is
-        $text = ''; $bom = ''
-        if (Test-Path -LiteralPath $ini) { $text = $enc.GetString([IO.File]::ReadAllBytes($ini)) }
-        if ($text.StartsWith("$([char]0xEF)$([char]0xBB)$([char]0xBF)", 'Ordinal')) { $bom = $text.Substring(0, 3); $text = $text.Substring(3) }
-        $line = [regex]'(?m)^[ \t]*(?:language|idioma)[ \t]*=[^\r\n]*'
-        if ($line.IsMatch($text)) { $text = $line.Replace($text, "language=$Language", 1) } else { $text = "language=$Language`r`n" + $text }
-        [IO.File]::WriteAllBytes($ini, $enc.GetBytes($bom + $text))
-    }
+    if ($Language) { Set-EditorSettings $mods @{ language = $Language } }
     if (Test-Path -LiteralPath $asi) { Move-Aside $asi ".$stamp" $versions; $old = $script:aside }
     Copy-Item -LiteralPath $newAsi -Destination $asi
     Get-ChildItem -LiteralPath $data -Recurse -File | Unblock-File

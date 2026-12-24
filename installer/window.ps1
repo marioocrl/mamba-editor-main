@@ -1,11 +1,12 @@
-﻿# Mamba Editor - window of the installer (language, port and dependencies) and of the uninstaller (port and what else to delete).
-# The work is done by install.ps1 or uninstall.ps1, in another process so that the window does not freeze. If it cannot be opened,
-# the same script takes over in a console.
+﻿# Mamba Editor - window of the installer (language, port and dependencies), of the uninstaller (port and what else to delete) and of the settings.
+# Installing and uninstalling is done by install.ps1 or uninstall.ps1, in another process so that the window does not freeze. The settings are
+# saved from here. If the window cannot be opened, the script of each one takes over in a console.
 #   -Uninstall  window of the uninstaller
+#   -Configure  window of the settings
 #   -NoShow     prepares the window without showing it (to check it)
-param([switch]$Uninstall, [switch]$NoShow)
+param([switch]$Uninstall, [switch]$Configure, [switch]$NoShow)
 $ErrorActionPreference = 'Stop'
-$console = Join-Path $PSScriptRoot $(if ($Uninstall) { 'uninstall.ps1' } else { 'install.ps1' })
+$console = Join-Path $PSScriptRoot $(if ($Uninstall) { 'uninstall.ps1' } elseif ($Configure) { 'configure.ps1' } else { 'install.ps1' })
 try {
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -70,6 +71,22 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="Row" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Light}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Height" Value="32"/><Setter Property="Margin" Value="0,0,0,2"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="B" Background="{StaticResource Panel}" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="5">
+          <DockPanel Margin="12,0" VerticalAlignment="Center">
+            <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding Tag}" FontSize="12" Foreground="{StaticResource Pink}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            <ContentPresenter VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Pink}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="PinkButton" TargetType="Button">
       <Setter Property="Foreground" Value="{StaticResource Dark}"/><Setter Property="Background" Value="{StaticResource Pink}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
@@ -98,6 +115,17 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
           <TextBlock x:Name="TDep" Style="{StaticResource Heading}"/>
           <CheckBox x:Name="Hook" Content="ViceHook"/>
           <CheckBox x:Name="Ff" Content="ffmpeg"/>
+          <StackPanel x:Name="Settings" Visibility="Collapsed">
+            <TextBlock x:Name="TVideos" Style="{StaticResource Heading}"/>
+            <DockPanel><Button x:Name="VideosReset" DockPanel.Dock="Right" Style="{StaticResource Row}" Content="&#x21BA;" Margin="2,0,0,2"/><Button x:Name="Videos" Style="{StaticResource Row}"/></DockPanel>
+            <TextBlock x:Name="TClips" Style="{StaticResource Heading}"/>
+            <DockPanel><Button x:Name="ClipsReset" DockPanel.Dock="Right" Style="{StaticResource Row}" Content="&#x21BA;" Margin="2,0,0,2"/><Button x:Name="Clips" Style="{StaticResource Row}"/></DockPanel>
+            <TextBlock x:Name="TKeys" Style="{StaticResource Heading}"/>
+            <UniformGrid x:Name="Keys" Columns="2"/>
+            <TextBlock x:Name="TReplay" Style="{StaticResource Heading}"/>
+            <UniformGrid x:Name="Replay" Columns="4"/>
+            <CheckBox x:Name="Sound" Margin="0,10,0,2"/>
+          </StackPanel>
         </StackPanel>
         <TextBlock x:Name="Status" TextWrapping="Wrap" FontSize="13" MinHeight="36" Margin="2,12,2,8"/>
         <ProgressBar x:Name="Bar" Height="4" IsIndeterminate="False" Visibility="Hidden" Foreground="{StaticResource Pink}" Background="#40FFFFFF" BorderThickness="0" Margin="0,0,0,10"/>
@@ -110,10 +138,10 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
 "@
 $win = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in 'Frame', 'Logo', 'Version', 'Options', 'TLanguage', 'Languages', 'Es', 'En', 'TPort', 'Ports', 'TDep', 'Hook', 'Ff', 'Status', 'Bar', 'Install', 'Close') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Frame', 'Logo', 'Version', 'Options', 'TLanguage', 'Languages', 'Es', 'En', 'TPort', 'Ports', 'TDep', 'Hook', 'Ff', 'Settings', 'TVideos', 'Videos', 'VideosReset', 'TClips', 'Clips', 'ClipsReset', 'TKeys', 'Keys', 'TReplay', 'Replay', 'Sound', 'Status', 'Bar', 'Install', 'Close') { $ui[$n] = $win.FindName($n) }
 function Get-Image([string]$name) {
     $b = New-Object Windows.Media.Imaging.BitmapImage
-    $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.UriSource = New-Object Uri (Join-Path $PSScriptRoot "ui\$name.png"); $b.EndInit()
+    $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.StreamSource = New-Object IO.MemoryStream (, (Get-MenuImage $name)); $b.EndInit()
     $b
 }
 $back = New-Object Windows.Media.ImageBrush (Get-Image 'background')
@@ -122,13 +150,15 @@ $ui.Frame.Background = $back
 $ui.Logo.Source = Get-Image 'logo'
 $ui.Version.Text = if ($Uninstall) { 'Mamba Studios' } else { "$version  ·  Mamba Studios" }
 if ($Uninstall) { $ui.TLanguage.Visibility = 'Collapsed'; $ui.Languages.Visibility = 'Collapsed' }
+if ($Configure) { foreach ($n in 'TDep', 'Hook', 'Ff') { $ui[$n].Visibility = 'Collapsed' }; $ui.Settings.Visibility = 'Visible'; $ui.Logo.Width = 150 }
 
 # ---- state ----
-$st = @{ Mods = ''; Exe = ''; Port = 0; Hook = ''; Ffmpeg = $false; Winget = (Test-Winget); Others = @(); Proc = $null; Read = $null; Done = $false; Step = ''; Warn = @(); Error = '' }
+$st = @{ Mods = ''; Exe = ''; Port = 0; Hook = ''; Ffmpeg = $false; Winget = (Test-Winget); Others = @(); Proc = $null; Read = $null; Done = $false; Step = ''; Warn = @(); Error = ''; Cfg = $null; Wait = '' }
 $rows = @(); $found = @()
 foreach ($p in $ports) {
     $r = New-Object Windows.Controls.RadioButton
-    $r.Style = $win.FindResource('Option'); $r.GroupName = 'port'; $r.Content = $p.Name; $r.IsEnabled = (Test-Port $p) -and (-not $Uninstall -or (Get-EditorState (Join-Path $local $p.Mods))); $found += $r.IsEnabled
+    $r.Style = $win.FindResource('Option'); $r.GroupName = 'port'; $r.Content = $p.Name; $r.IsEnabled = (Test-Port $p) -and (-not ($Uninstall -or $Configure) -or (Get-EditorState (Join-Path $local $p.Mods))); $found += $r.IsEnabled
+    if ($Configure -and -not $r.IsEnabled) { $r.Visibility = 'Collapsed' }  # that window is long: only where it is installed
     [void]$ui.Ports.Children.Add($r); $rows += $r
 }
 $other = New-Object Windows.Controls.RadioButton
@@ -139,17 +169,18 @@ function Show-Status([string]$text, [string]$color = '#F9F9F9') {
     $ui.Status.Text = $text
     $ui.Status.Foreground = (New-Object Windows.Media.BrushConverter).ConvertFromString($color)
 }
-function Update-Button { $ui.Install.Content = if ($st.Done) { T 'Cerrar' 'Close' } elseif ($Uninstall) { T 'Desinstalar' 'Uninstall' } else { T 'Instalar' 'Install' } }
+function Update-Button { $ui.Install.Content = if ($st.Done) { T 'Cerrar' 'Close' } elseif ($Uninstall) { T 'Desinstalar' 'Uninstall' } elseif ($Configure) { T 'Guardar' 'Save' } else { T 'Instalar' 'Install' } }
 function Update-Texts {
     $ui.TLanguage.Text = T 'Idioma' 'Language'
     for ($i = 0; $i -lt $rows.Count; $i++) {
-        $rows[$i].Tag = if (-not (Test-Port $ports[$i])) { T 'No está en este PC' 'Not on this PC' } elseif (-not $Uninstall) { T 'Encontrado' 'Found' } else {
+        $rows[$i].Tag = if (-not (Test-Port $ports[$i])) { T 'No está en este PC' 'Not on this PC' } elseif (-not $Uninstall -and -not $Configure) { T 'Encontrado' 'Found' } else {
             switch (Get-EditorState (Join-Path $local $ports[$i].Mods)) { 'full' { T 'Instalado' 'Installed' } 'settings' { T 'Solo quedan los ajustes' 'Only the settings are left' } default { T 'No instalado' 'Not installed' } }
         }
     }
     $other.Content = T 'Otra carpeta...' 'Another folder...'
     $other.Tag = if ($st.Exe) { $e = $st.Exe; if ($e.Length -gt 38) { '...' + $e.Substring($e.Length - 38) } else { $e } } else { T 'Elegir su .exe' 'Choose its .exe' }
     if ($Uninstall) { Update-UninstallTexts; return }
+    if ($Configure) { Update-ConfigureTexts; return }
     $ui.TPort.Text = T 'Port donde se instala' 'Port to install to'
     $ui.TDep.Text = T 'Dependencias' 'Dependencies'
     $ui.Hook.Tag = switch ($st.Hook) { 'same' { T 'Ya instalado' 'Already installed' } 'other' { T 'Hay otra versión: cambiarla' 'Another version found: replace it' } default { T 'Incluido' 'Included' } }
@@ -172,10 +203,108 @@ function Update-UninstallTexts {
     elseif (-not (Get-EditorState $st.Mods)) { Show-Status (T "Mamba Editor no está instalado en $($st.Mods)" "Mamba Editor is not installed in $($st.Mods)") '#FFD98A' }
     else { Show-Status ($st.Mods + "`n" + (T 'Tus clips y vídeos no se borran.' 'Your clips and videos are not deleted.')) '#C8C8D0' }
 }
+# ---- settings ----
+# Only the function keys: the others are used by the game or by the editor itself
+$keyNames = [ordered]@{ key_menu = @('Abrir el menú', 'Open the menu'); key_record = @('Grabar y guardar', 'Record and save'); key_discard = @('Descartar', 'Discard'); key_noclip = @('Noclip', 'Noclip'); key_save_replay = @('Guardar repetición', 'Save replay') }
+function Format-Path([string]$p) { if ($p.Length -gt 46) { $p.Substring(0, 3) + '...' + $p.Substring($p.Length - 40) } else { $p } }
+function Get-SettingFolder([string]$key) { if ($st.Cfg -and $st.Cfg[$key]) { $st.Cfg[$key] } else { Join-Path $env:USERPROFILE $(if ($key -eq 'clips') { 'Desktop\Mamba Editor\clips' } else { 'Videos\Mamba Editor' }) } }
+function Update-ConfigureTexts {
+    $ui.TPort.Text = T 'Port que se configura' 'Port to configure'
+    $ui.TVideos.Text = T 'Carpeta de los vídeos exportados' 'Folder for exported videos'
+    $ui.TClips.Text = T 'Carpeta de los clips grabados' 'Folder for recorded clips'
+    foreach ($p in @('Videos', 'export_folder'), @('Clips', 'clips')) {
+        $ui[$p[0]].Content = Format-Path (Get-SettingFolder $p[1]); $ui[$p[0]].ToolTip = Get-SettingFolder $p[1]; $ui[$p[0]].Tag = T 'Cambiar' 'Change'
+        $ui[$p[0] + 'Reset'].ToolTip = T 'Volver a la de siempre' 'Back to the usual one'
+    }
+    $ui.TKeys.Text = T 'Teclas' 'Keys'
+    foreach ($b in $keyRows) {
+        $k = $b.Name; $b.Content = T $keyNames[$k][0] $keyNames[$k][1]
+        $v = if ($st.Cfg) { [int]$st.Cfg[$k] } else { 0 }
+        $b.Tag = if ($st.Wait -eq $k) { T 'Pulsa F1-F12' 'Press F1-F12' } elseif ($v -ge 112 -and $v -le 123) { "F$($v - 111)" } else { "$v" }
+    }
+    $ui.TReplay.Text = T 'Repetición instantánea: segundos que se guardan' 'Instant replay: seconds that are saved'
+    $replayRows[0].Content = T 'Apagada' 'Off'
+    $ui.TReplay.ToolTip = T 'Graba sin parar mientras juegas y gasta memoria' 'It records all the time while you play and uses memory'
+    $ui.Sound.Content = T 'Grabar el sonido del juego con el clip' 'Record the game sound with the clip'
+    Update-Button
+    if ($st.Done) { return }
+    if (-not $st.Mods) { Show-Status (T 'Elige el port que quieres configurar.' 'Choose the port you want to configure.') '#C8C8D0' }
+    elseif (-not (Get-EditorState $st.Mods)) { Show-Status (T "Mamba Editor no está instalado en $($st.Mods)" "Mamba Editor is not installed in $($st.Mods)") '#FFD98A' }
+    else { Show-Status (T 'Los cambios valen desde la próxima vez que abras el juego.' 'Changes apply the next time you open the game.') '#C8C8D0' }
+}
+function Set-Setting([string]$key, [string]$value) { if (-not $st.Cfg) { return }; $st.Cfg[$key] = $value; $st.Done = $false; Update-ConfigureTexts }
+function Select-Folder([string]$key, [string]$title) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $d = New-Object Windows.Forms.FolderBrowserDialog
+    $d.Description = $title; $d.ShowNewFolderButton = $true; $d.SelectedPath = Get-SettingFolder $key
+    $owner = New-Object Windows.Forms.NativeWindow; $owner.AssignHandle((New-Object Windows.Interop.WindowInteropHelper $win).Handle)
+    $ok = $d.ShowDialog($owner) -eq 'OK'; $owner.ReleaseHandle()
+    if ($ok) { Set-Setting $key $d.SelectedPath }
+}
+function Select-Key([int]$vk) {
+    $key = $st.Wait; $st.Wait = ''
+    if ($vk -lt 112 -or $vk -gt 123) { Update-ConfigureTexts; return }
+    # If another action had it, they swap
+    foreach ($k in $keyNames.Keys) { if ($k -ne $key -and [int]$st.Cfg[$k] -eq $vk) { $st.Cfg[$k] = $st.Cfg[$key] } }
+    Set-Setting $key "$vk"
+}
+function Read-Settings {
+    $st.Done = $false; $st.Wait = ''
+    $st.Cfg = if ($st.Mods -and (Get-EditorState $st.Mods)) { Get-EditorSettings $st.Mods }
+    foreach ($n in 'Languages', 'Settings') { $ui[$n].IsEnabled = [bool]$st.Cfg }
+    $ui.Install.IsEnabled = [bool]$st.Cfg
+    if ($st.Cfg) {
+        $now = $st.Cfg.Clone()  # marking the controls below runs their events
+        if ($now.language -eq 'en') { $ui.En.IsChecked = $true } elseif ($now.language -eq 'es') { $ui.Es.IsChecked = $true }
+        foreach ($r in $replayRows) { $r.IsChecked = $r.Tag2 -eq [string][int]$now.replay_seconds }
+        $ui.Sound.IsChecked = $now.record_sound -ne '0'
+        $st.Cfg = $now
+    }
+    Update-Texts
+}
+function Save-Settings {
+    try {
+        $st.Cfg.language = $lang
+        foreach ($k in 'export_folder', 'clips') { if ($st.Cfg[$k]) { New-Item -ItemType Directory -Force -Path $st.Cfg[$k] | Out-Null } }
+        Set-EditorSettings $st.Mods $st.Cfg
+        $st.Done = $true
+        Update-Texts
+        Show-Status $(if (Test-GameOpen) { T 'Guardado. Cierra el juego y vuelve a abrirlo para que valga.' 'Saved. Close the game and open it again to apply it.' } else { T 'Guardado.' 'Saved.' }) '#9BE8A8'
+    } catch { Show-Status (T "No se ha podido guardar: $($_.Exception.Message)" "Could not save: $($_.Exception.Message)") '#FF9A9A' }
+}
+$keyRows = @(); $replayRows = @()
+if ($Configure) {
+    $n = 0
+    foreach ($k in $keyNames.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Name = $k; $b.Style = $win.FindResource('Row'); $b.Margin = if ($n++ % 2) { '1,0,0,2' } else { '0,0,1,2' }
+        $b.Add_Click({ $st.Wait = $this.Name; Update-ConfigureTexts })
+        [void]$ui.Keys.Children.Add($b); $keyRows += $b
+    }
+    foreach ($s in '0', '15', '30', '60') {
+        $r = New-Object Windows.Controls.RadioButton
+        $r.Style = $win.FindResource('Option'); $r.GroupName = 'replay'; $r.Content = "$s s"; $r.HorizontalContentAlignment = 'Center'; $r.Margin = '1,0,1,2'
+        $r | Add-Member -NotePropertyName Tag2 -NotePropertyValue $s
+        $r.Add_Checked({ Set-Setting 'replay_seconds' (@('0', '15', '30', '60')[$ui.Replay.Children.IndexOf($this)]) })
+        [void]$ui.Replay.Children.Add($r); $replayRows += $r
+    }
+    $ui.Videos.Add_Click({ Select-Folder 'export_folder' (T 'Dónde se guardan los vídeos exportados' 'Where exported videos are saved') })
+    $ui.Clips.Add_Click({ Select-Folder 'clips' (T 'Dónde se guardan los clips. Los que ya tienes no se mueven.' 'Where clips are saved. The ones you already have are not moved.') })
+    $ui.VideosReset.Add_Click({ Set-Setting 'export_folder' '' })
+    $ui.ClipsReset.Add_Click({ Set-Setting 'clips' '' })
+    $ui.Sound.Add_Click({ Set-Setting 'record_sound' $(if ($ui.Sound.IsChecked) { '1' } else { '0' }) })
+    $win.Add_PreviewKeyDown({
+        if (-not $st.Wait) { return }
+        $_.Handled = $true
+        Select-Key ([Windows.Input.KeyInterop]::VirtualKeyFromKey($(if ($_.Key -eq 'System') { $_.SystemKey } else { $_.Key })))
+    })
+}
+
 # Choosing a port checks which dependencies it is missing
 function Set-Target([int]$port, [string]$exe) {
     $st.Port = $port; $st.Exe = $exe
     $st.Mods = if ($exe) { Get-ModsFromExe $exe } elseif ($port) { Join-Path $local $ports[$port - 1].Mods } else { '' }
+    if ($Configure) { Read-Settings; return }
     $st.Hook = if ($st.Mods) { Get-HookState $st.Mods } else { '' }
     if ($Uninstall) {
         # Same rule as uninstall.ps1: ViceHook only goes if it is the included one and no other mod can need it
@@ -257,11 +386,11 @@ $timer.Add_Tick({
 })
 
 # ---- controls ----
-$ui.Es.Add_Checked({ $script:lang = 'es'; Update-Texts })
-$ui.En.Add_Checked({ $script:lang = 'en'; Update-Texts })
+$ui.Es.Add_Checked({ $script:lang = 'es'; $st.Done = $false; Update-Texts })
+$ui.En.Add_Checked({ $script:lang = 'en'; $st.Done = $false; Update-Texts })
 foreach ($r in $rows) { $r.Add_Checked({ Set-Target ($rows.IndexOf($this) + 1) '' }) }
 $other.Add_Click({ Select-Other })
-$ui.Install.Add_Click({ if ($st.Done) { $win.Close() } else { Start-Install } })
+$ui.Install.Add_Click({ if ($st.Done) { $win.Close() } elseif ($Configure) { Save-Settings } else { Start-Install } })
 $ui.Close.Add_Click({ $win.Close() })
 $ui.Frame.Add_MouseLeftButtonDown({ $win.DragMove() })
 # It does not close while copying. If only ffmpeg is left it does: the editor is installed and the download goes on by itself.
@@ -273,6 +402,10 @@ if ($first) { $saved = Get-EditorLanguage (Join-Path $local $ports[$first - 1].M
 Set-Target 0 ''
 if ($first) { $rows[$first - 1].IsChecked = $true }
 if ($lang -eq 'en') { $ui.En.IsChecked = $true } else { $ui.Es.IsChecked = $true }
+# On a small screen, or with a high Windows scale, the whole window shrinks to fit
+$ui.Frame.Measure((New-Object Windows.Size $win.Width, 4000))
+$fit = [Windows.SystemParameters]::WorkArea.Height / ($ui.Frame.DesiredSize.Height + 12)
+if ($fit -lt 1) { $ui.Frame.LayoutTransform = New-Object Windows.Media.ScaleTransform $fit, $fit; $win.Width *= $fit }
 if ($NoShow) { return }
 [void]$win.ShowDialog()
 } catch {

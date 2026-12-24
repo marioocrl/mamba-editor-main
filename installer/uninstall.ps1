@@ -61,7 +61,8 @@ try {
     Remove-Known $mods $asiPattern
     Remove-Known $data $logPattern
     Remove-Known (Join-Path $data 'logs') $logPattern
-    Remove-Known (Join-Path $data 'ui') '\.png$'
+    Remove-Known (Join-Path $data 'ui') $imagePattern
+    Remove-Known (Join-Path $data 'cache') '^\d+\.tmp$'
     foreach ($n in 'versions', 'versiones') { Remove-Known (Join-Path $data $n) $asiPattern }
 
     if ($ViceHook -eq 'delete' -and (Test-Path -LiteralPath $hook)) {
@@ -72,7 +73,7 @@ try {
             ForEach-Object { Get-ChildItem -LiteralPath $_ -File } | Where-Object Name -match '^ViceHook\.dll\.\d{8}-\d{6}' | Sort-Object Name | Select-Object -First 1
         if ($mine) { Move-Item -LiteralPath $mine.FullName -Destination $hook; Say 'info' (T 'Se ha dejado el ViceHook que tenías antes.' 'The ViceHook you had before has been restored.') }
     }
-    foreach ($n in 'logs', 'ui', 'versions', 'versiones', 'console', 'consola') { Remove-IfEmpty (Join-Path $data $n) }
+    foreach ($n in 'logs', 'ui', 'cache', 'versions', 'versiones', 'console', 'consola') { Remove-IfEmpty (Join-Path $data $n) }
     Remove-IfEmpty $data
 } catch {
     Stop-Here "Error: $($_.Exception.Message)"

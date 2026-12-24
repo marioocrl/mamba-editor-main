@@ -17,8 +17,18 @@ To update, repeat the same steps. Your settings and clips are kept. Files from v
 by themselves the first time you open the game.
 If the window does not open, follow the steps in the console. You can also open it with: "Install Mamba Editor.bat" console
 
+SETTINGS
+Open "Configure Mamba Editor.bat" to change:
+- the language, Spanish or English
+- the folders for exported videos and for recorded clips (the clips you already have are not moved)
+- the keys, from F1 to F12: press one of them and then the new key
+- instant replay: it records all the time while you play, and its key saves the last seconds. Off by default
+- whether the game sound is recorded with the clip
+Press Save. Changes apply the next time you open the game.
+From the console: "Configure Mamba Editor.bat" console
+
 LANGUAGE
-Spanish or English. Choose it when installing. To change it, install again and choose the other one: your settings are kept.
+Spanish or English. Choose it when installing or in "Configure Mamba Editor.bat".
 Names of animations, cutscenes, events, weapons and vehicles are not translated: they are the game's own.
 
 UNINSTALL
@@ -29,7 +39,7 @@ Close the game and open "Uninstall Mamba Editor.bat". Choose your port and press
 - ffmpeg is not removed. To do it: winget uninstall ffmpeg
 From the console: "Uninstall Mamba Editor.bat" console
 
-KEYS
+KEYS (they can be changed in "Configure Mamba Editor.bat")
 F4  Open the menu
 F2  Start recording and save
 F3  Discard the recording
@@ -47,18 +57,20 @@ T      In events, go to where it happens
 Left and right arrows: in events, change category. PgUp and PgDn: move ten at a time.
 Favorites are saved in mods\MambaEditor\favorites.txt.
 
+FREE CAMERA (in the clip editor)
+W A S D and mouse to move, Q goes up and E goes down.
+
 MARKERS
 In the timeline, press a marker with the mouse and drag it. It cannot pass the ones next to it.
+PgUp goes to the next marker and PgDn to the previous one.
+
+BODYCAM (Effects tab, last filter)
+The day, the month, the camera number and its code appear below the filter. The hour and the minute are those of the clip, or the ones chosen in the Clip tab.
 
 WHERE EVERYTHING IS SAVED
 Clips and projects  Desktop\Mamba Editor\clips
 Exported videos     Videos\Mamba Editor
 Settings            mods\MambaEditor\mambaeditor.ini (in the folder of your port)
-
-CHANGE THE VIDEO FOLDER
-Open mambaeditor.ini with Notepad and write the path in export_folder. Example:
-export_folder=D:\Videos\GTA VI
-Save the file. There is no need to restart the game. If the folder does not exist, it is created.
 
 EXPORT VIDEO
 It needs ffmpeg. The installer installs it if you leave it checked. To do it by hand, in a command window:

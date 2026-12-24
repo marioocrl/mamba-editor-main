@@ -1,4 +1,4 @@
-﻿# Mamba Editor - shared by the installer (install.ps1), the uninstaller (uninstall.ps1) and their window (window.ps1).
+﻿# Mamba Editor - shared by the installer (install.ps1), the uninstaller (uninstall.ps1), the settings (configure.ps1) and their window (window.ps1).
 $local = $env:LOCALAPPDATA
 
 # Language of the texts: Spanish if Windows is in Spanish, English otherwise
@@ -45,12 +45,53 @@ function Find-Ffmpeg([string]$mods = '') {
 }
 function Test-Winget { [bool](Get-Command winget -CommandType Application -ErrorAction SilentlyContinue) }
 
-# Language saved in the editor settings of that port ('' if none). Up to 0.9.1 the key was idioma
-function Get-EditorLanguage([string]$mods) {
+# ---- settings of the editor (mambaeditor.ini) ----
+# The ones that can be changed from outside, with their default value and the name they had up to 0.9.1
+$settingDefaults = [ordered]@{ language = ''; export_folder = ''; clips = ''; key_menu = '115'; key_record = '113'; key_discard = '114'; key_noclip = '112'; key_save_replay = '116'; replay_seconds = '0'; record_sound = '1' }
+$settingOld = @{ language = 'idioma'; export_folder = 'carpeta_exportar'; key_menu = 'tecla_menu'; key_record = 'tecla_grabar'; key_discard = 'tecla_descartar'; key_noclip = 'tecla_noclip'; key_save_replay = 'tecla_guardar_repeticion'; replay_seconds = 'repeticion_segundos'; record_sound = 'grabar_sonido' }
+$bytes = [Text.Encoding]::GetEncoding(28591)  # one letter per byte: what is not changed in the file stays as it was
+function Get-SettingLine([string]$key) { [regex]("(?m)^[ \t]*(?:$key$(if ($settingOld[$key]) { '|' + $settingOld[$key] }))[ \t]*=[ \t]*([^\r\n]*)") }
+function Get-EditorSettings([string]$mods) {
     $ini = Join-Path $mods 'MambaEditor\mambaeditor.ini'
-    if (-not (Test-Path -LiteralPath $ini)) { return '' }
-    $m = [regex]::Match([IO.File]::ReadAllText($ini), '(?m)^\s*(?:language|idioma)\s*=\s*(es|en)\s*$')
-    if ($m.Success) { $m.Groups[1].Value } else { '' }
+    $text = if (Test-Path -LiteralPath $ini) { [IO.File]::ReadAllText($ini) } else { '' }
+    $r = @{}
+    foreach ($k in $settingDefaults.Keys) {
+        $m = (Get-SettingLine $k).Match($text)
+        $r[$k] = if ($m.Success -and $m.Groups[1].Value.Trim()) { $m.Groups[1].Value.Trim() } else { $settingDefaults[$k] }
+    }
+    return $r
+}
+# Changes only those lines. Without a file, the editor fills in the rest when it starts.
+function Set-EditorSettings([string]$mods, $values) {
+    $dir = Join-Path $mods 'MambaEditor'
+    $ini = Join-Path $dir 'mambaeditor.ini'
+    $text = ''; $bom = ''
+    if (Test-Path -LiteralPath $ini) { $text = $bytes.GetString([IO.File]::ReadAllBytes($ini)) } else { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    if ($text.StartsWith("$([char]0xEF)$([char]0xBB)$([char]0xBF)", 'Ordinal')) { $bom = $text.Substring(0, 3); $text = $text.Substring(3) }
+    foreach ($k in $values.Keys) {
+        $new = "$k=" + $bytes.GetString([Text.Encoding]::UTF8.GetBytes([string]$values[$k]))
+        $line = Get-SettingLine $k
+        if ($line.IsMatch($text)) { $text = $line.Replace($text, $new.Replace('$', '$$'), 1) }
+        else { if ($text -and -not $text.EndsWith("`n")) { $text += "`r`n" }; $text += "$new`r`n" }
+    }
+    [IO.File]::WriteAllBytes($ini, $bytes.GetBytes($bom + $text))
+}
+# Language saved in the editor settings of that port ('' if none)
+function Get-EditorLanguage([string]$mods) { $l = (Get-EditorSettings $mods).language; if ($l -in 'es', 'en') { $l } else { '' } }
+
+# An image of the menu, from inside MambaEditor.asi (source\tools\pack_ui.ps1 explains the format)
+function Get-MenuImage([string]$name) {
+    if (-not $script:pak) { $script:pak = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'MambaEditor.asi')); $script:pakAt = $bytes.GetString($script:pak).IndexOf('MAMBAPAK', [StringComparison]::Ordinal) }
+    if ($script:pakAt -lt 0) { throw 'No images' }
+    for ($i = 0; $i -lt [BitConverter]::ToUInt32($script:pak, $script:pakAt + 8); $i++) {
+        $e = $script:pakAt + 12 + 40 * $i
+        if ([Text.Encoding]::ASCII.GetString($script:pak, $e, 32).TrimEnd([char]0) -ne $name) { continue }
+        $b = New-Object byte[] ([BitConverter]::ToUInt32($script:pak, $e + 36))
+        [Array]::Copy($script:pak, $script:pakAt + [BitConverter]::ToUInt32($script:pak, $e + 32), $b, 0, $b.Length)
+        for ($k = 0; $k -lt 64; $k++) { $b[$k] = $b[$k] -bxor 0xA5 }
+        return , $b
+    }
+    throw "No image $name"
 }
 
 # ---- what the editor leaves in the mods folder ----
@@ -63,6 +104,8 @@ $userFiles = 'mambaeditor.ini', 'mambaeditor.ini.old', 'mambaeditor.ini.tmp', 'f
     'favoritos.txt', 'opciones.txt', 'puertas_vistas.txt', 'vehiculos_guardados.tsv', 'vestuario_guardado.tsv', 'versiones_coche.tsv', 'silenciado'
 $logPattern = '^(MambaEditor|ffmpeg|game|juego)\.log'
 $asiPattern = '^MambaEditor\.asi\.'
+# Images that were loose in MambaEditor\ui up to 0.9.4, also with their Spanish names
+$imagePattern = '^(key_\w+|loading_\d\d|background|camera|cursor|divider_(light|pink)|logo|tab(_active)?|veil|vignette|tecla_\w+|carga_\d\d|camara|divisor_(claro|rosa)|fondo|pestana(_activa)?|velo|vineta)\.png$'
 # 'full' = the editor is installed, 'settings' = only the MambaEditor folder is left, '' = nothing
 function Get-EditorState([string]$mods) {
     if (Test-Path -LiteralPath (Join-Path $mods 'MambaEditor.asi')) { return 'full' }
@@ -125,6 +168,7 @@ function Resolve-Mods([int]$port, [string]$exe) {
     if (-not (Test-Port $p)) { Stop-Here (T "No encuentro $($p.Name) en su carpeta habitual. Elige su .exe con la opción 6." "$($p.Name) is not in its usual folder. Choose its .exe with option 6.") }
     return Join-Path $local $p.Mods
 }
+function Test-GameOpen { [bool](Get-Process -Name larp, vodka, darner, game_scarlett_master -ErrorAction SilentlyContinue) }
 function Assert-GameClosed {
-    if (Get-Process -Name larp, vodka, darner, game_scarlett_master -ErrorAction SilentlyContinue) { Stop-Here (T 'El juego está abierto. Ciérralo y vuelve a intentarlo.' 'The game is running. Close it and try again.') }
+    if (Test-GameOpen) { Stop-Here (T 'El juego está abierto. Ciérralo y vuelve a intentarlo.' 'The game is running. Close it and try again.') }
 }
