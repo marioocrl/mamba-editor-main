@@ -24,7 +24,8 @@ The installer includes ViceHook. Exporting video needs ffmpeg: if you do not hav
 
 **Update:** repeat the same steps with the new zip. Your settings and clips are kept.
 
-**Language:** to change it, install again and choose the other one.
+**Settings:** open `Configure Mamba Editor.bat` to change the language, the folders for videos and clips, the keys, instant replay and sound
+recording. Changes apply the next time you open the game.
 
 **Uninstall:** close the game, open `Uninstall Mamba Editor.bat` and choose your port. Your clips and videos are never deleted, and your settings
 are kept unless you check their box.
@@ -46,7 +47,7 @@ are kept unless you check their box.
 | F3 | Discard the recording |
 | F1 | Turn noclip on or off |
 
-The other keys, the folders and the settings are in `README.txt`.
+The keys can be changed in `Configure Mamba Editor.bat`. The other keys and the folders are in `README.txt`.
 
 ## If something fails
 
