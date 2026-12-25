@@ -245,13 +245,52 @@ function Update-ConfigureTexts {
     else { Show-Status (T 'Los cambios valen desde la próxima vez que abras el juego.' 'Changes apply the next time you open the game.') '#C8C8D0' }
 }
 function Set-Setting([string]$key, [string]$value) { if (-not $st.Cfg) { return }; $st.Cfg[$key] = $value; $st.Done = $false; Update-ConfigureTexts }
+# The folder window of Explorer, with its address bar: the one of .NET is the old tree. $null if cancelled
+function Show-FolderPicker([string]$title, [string]$start, [IntPtr]$owner) {
+    if (-not ('MambaFolder' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IMambaItem {
+    void BindToHandler(IntPtr bc, ref Guid h, ref Guid iid, out IntPtr o); void GetParent(out IMambaItem p);
+    void GetDisplayName(uint kind, [MarshalAs(UnmanagedType.LPWStr)] out string name);
+    void GetAttributes(uint mask, out uint attributes); void Compare(IMambaItem other, uint hint, out int order);
+}
+[ComImport, Guid("42F85136-DB7E-439C-85F1-E4075D135FC8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IMambaDialog {
+    [PreserveSig] int Show(IntPtr owner);
+    void SetFileTypes(uint n, IntPtr types); void SetFileTypeIndex(uint i); void GetFileTypeIndex(out uint i);
+    void Advise(IntPtr events, out uint cookie); void Unadvise(uint cookie);
+    void SetOptions(uint o); void GetOptions(out uint o);
+    void SetDefaultFolder(IMambaItem i); void SetFolder(IMambaItem i); void GetFolder(out IMambaItem i); void GetCurrentSelection(out IMambaItem i);
+    void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string s); void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string s);
+    void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string s); void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string s); void GetResult(out IMambaItem i);
+}
+public static class MambaFolder {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHCreateItemFromParsingName(string path, IntPtr bc, ref Guid iid, out IMambaItem item);
+    public static string Pick(IntPtr owner, string title, string start) {
+        var d = (IMambaDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")));
+        try {
+            uint o; d.GetOptions(out o); d.SetOptions(o | 0x20 | 0x40 | 0x800);  // folders, only real ones, that exist
+            d.SetTitle(title);
+            if (!string.IsNullOrEmpty(start)) { Guid g = typeof(IMambaItem).GUID; IMambaItem i; SHCreateItemFromParsingName(start, IntPtr.Zero, ref g, out i); d.SetFolder(i); }
+            int hr = d.Show(owner);
+            if (hr == unchecked((int)0x800704C7)) return null;  // cancelled
+            Marshal.ThrowExceptionForHR(hr);
+            IMambaItem r; string path; d.GetResult(out r); r.GetDisplayName(0x80058000, out path); return path;
+        } finally { Marshal.ReleaseComObject(d); }
+    }
+}
+"@
+    }
+    while ($start -and -not (Test-Path -LiteralPath $start -PathType Container)) { $start = Split-Path $start }  # not created yet: the nearest one that exists
+    return [MambaFolder]::Pick($owner, $title, $start)
+}
 function Select-Folder([string]$key, [string]$title) {
-    Add-Type -AssemblyName System.Windows.Forms
-    $d = New-Object Windows.Forms.FolderBrowserDialog
-    $d.Description = $title; $d.ShowNewFolderButton = $true; $d.SelectedPath = Get-SettingFolder $key
-    $owner = New-Object Windows.Forms.NativeWindow; $owner.AssignHandle((New-Object Windows.Interop.WindowInteropHelper $win).Handle)
-    $ok = $d.ShowDialog($owner) -eq 'OK'; $owner.ReleaseHandle()
-    if ($ok) { Set-Setting $key $d.SelectedPath }
+    $path = Show-FolderPicker $title (Get-SettingFolder $key) (New-Object Windows.Interop.WindowInteropHelper $win).Handle
+    if ($path) { Set-Setting $key $path }
 }
 function Select-Key([int]$vk) {
     $key = $st.Wait; $st.Wait = ''
