@@ -70,7 +70,7 @@ MODEL CHANGER (Player Options)
 You become any character of the game. They are sorted by category; B searches by name in all of them.
 The character replaces the one you were, in the same place or the same vehicle. Choose Jason or Lucia to go back.
 Enter  Become that character          Q and E  Turn the character
-Appearance   Left and right arrows go through the looks that character has in the game.
+Left and right arrows, on the character you are in the list or in Appearance, go through the looks it has in the game (32,540 in all).
 Clothes      The garments of that character. Animals change only with Appearance.
 Save Current Character   Keeps the character with everything it wears. They are in Saved Characters (Del twice deletes one).
 
