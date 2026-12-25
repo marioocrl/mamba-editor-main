@@ -125,6 +125,11 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
             <TextBlock x:Name="TReplay" Style="{StaticResource Heading}"/>
             <UniformGrid x:Name="Replay" Columns="4"/>
             <CheckBox x:Name="Sound" Margin="0,10,0,2"/>
+            <TextBlock x:Name="TLimit" Style="{StaticResource Heading}"/>
+            <UniformGrid x:Name="Limit" Columns="6"/>
+            <TextBlock x:Name="TUpdates" Style="{StaticResource Heading}"/>
+            <CheckBox x:Name="AutoUpdate"/>
+            <Button x:Name="Find" Style="{StaticResource Row}"/>
           </StackPanel>
         </StackPanel>
         <TextBlock x:Name="Status" TextWrapping="Wrap" FontSize="13" MinHeight="36" Margin="2,12,2,8"/>
@@ -138,7 +143,7 @@ $version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'MambaEditor.asi')).V
 "@
 $win = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in 'Frame', 'Logo', 'Version', 'Options', 'TLanguage', 'Languages', 'Es', 'En', 'TPort', 'Ports', 'TDep', 'Hook', 'Ff', 'Settings', 'TVideos', 'Videos', 'VideosReset', 'TClips', 'Clips', 'ClipsReset', 'TKeys', 'Keys', 'TReplay', 'Replay', 'Sound', 'Status', 'Bar', 'Install', 'Close') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Frame', 'Logo', 'Version', 'Options', 'TLanguage', 'Languages', 'Es', 'En', 'TPort', 'Ports', 'TDep', 'Hook', 'Ff', 'Settings', 'TVideos', 'Videos', 'VideosReset', 'TClips', 'Clips', 'ClipsReset', 'TKeys', 'Keys', 'TReplay', 'Replay', 'Sound', 'TLimit', 'Limit', 'TUpdates', 'AutoUpdate', 'Find', 'Status', 'Bar', 'Install', 'Close') { $ui[$n] = $win.FindName($n) }
 function Get-Image([string]$name) {
     $b = New-Object Windows.Media.Imaging.BitmapImage
     $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.StreamSource = New-Object IO.MemoryStream (, (Get-MenuImage $name)); $b.EndInit()
@@ -153,7 +158,7 @@ if ($Uninstall) { $ui.TLanguage.Visibility = 'Collapsed'; $ui.Languages.Visibili
 if ($Configure) { foreach ($n in 'TDep', 'Hook', 'Ff') { $ui[$n].Visibility = 'Collapsed' }; $ui.Settings.Visibility = 'Visible'; $ui.Logo.Width = 150 }
 
 # ---- state ----
-$st = @{ Mods = ''; Exe = ''; Port = 0; Hook = ''; Ffmpeg = $false; Winget = (Test-Winget); Others = @(); Proc = $null; Read = $null; Done = $false; Step = ''; Warn = @(); Error = ''; Cfg = $null; Wait = '' }
+$st = @{ Mods = ''; Exe = ''; Port = 0; Hook = ''; Ffmpeg = $false; Winget = (Test-Winget); Others = @(); Proc = $null; Read = $null; Done = $false; Step = ''; Warn = @(); Error = ''; Cfg = $null; Wait = ''; Job = ''; Lock = $false; Latest = ''; Had = ''; Auto = $false }
 $rows = @(); $found = @()
 foreach ($p in $ports) {
     $r = New-Object Windows.Controls.RadioButton
@@ -194,7 +199,7 @@ function Update-Texts {
 function Update-UninstallTexts {
     $ui.TPort.Text = T 'Port del que se quita' 'Port to remove it from'
     $ui.TDep.Text = T 'Borrar también' 'Also delete'
-    $ui.Ff.Content = T 'Ajustes, favoritos, ropa y vehículos guardados' 'Settings, favorites, saved clothes and vehicles'
+    $ui.Ff.Content = T 'Ajustes, favoritos y todo lo guardado' 'Settings, favorites and everything saved'
     $ui.Hook.Tag = if (-not $st.Hook) { T 'No está instalado' 'Not installed' } elseif ($st.Others) { T 'Lo pueden usar otros mods' 'Other mods may use it' } elseif ($st.Hook -eq 'other') { T 'Es otra versión, no la incluida' 'Another version, not the included one' } else { T 'Ningún otro mod lo usa' 'No other mod uses it' }
     $ui.Hook.ToolTip = if ($st.Others) { $st.Others -join ', ' }
     Update-Button
@@ -226,8 +231,15 @@ function Update-ConfigureTexts {
     $replayRows[0].Content = T 'Apagada' 'Off'
     $ui.TReplay.ToolTip = T 'Graba sin parar mientras juegas y gasta memoria' 'It records all the time while you play and uses memory'
     $ui.Sound.Content = T 'Grabar el sonido del juego con el clip' 'Record the game sound with the clip'
+    $ui.TLimit.Text = T 'Límite de una grabación: se guarda y empieza otra' 'Recording limit: it is saved and another one starts'
+    for ($i = 0; $i -lt $limitRows.Count; $i++) { $limitRows[$i].Content = T $limits[$i][1] $limits[$i][2] }
+    $ui.TUpdates.Text = T 'Actualizaciones' 'Updates'
+    $ui.AutoUpdate.Content = T 'Actualización automática' 'Automatic updates'
+    $ui.AutoUpdate.Tag = T 'Al abrir esta ventana o instalar' 'When opening this window or installing'
+    $ui.Find.Content = if ($st.Latest) { T "Actualizar a la $($st.Latest)" "Update to $($st.Latest)" } else { T 'Buscar actualización' 'Look for updates' }
+    $ui.Find.Tag = if ($st.Had) { T "Instalada: $($st.Had)" "Installed: $($st.Had)" } else { '' }
     Update-Button
-    if ($st.Done) { return }
+    if ($st.Done -or $st.Proc) { return }
     if (-not $st.Mods) { Show-Status (T 'Elige el port que quieres configurar.' 'Choose the port you want to configure.') '#C8C8D0' }
     elseif (-not (Get-EditorState $st.Mods)) { Show-Status (T "Mamba Editor no está instalado en $($st.Mods)" "Mamba Editor is not installed in $($st.Mods)") '#FFD98A' }
     else { Show-Status (T 'Los cambios valen desde la próxima vez que abras el juego.' 'Changes apply the next time you open the game.') '#C8C8D0' }
@@ -258,10 +270,18 @@ function Read-Settings {
         if ($now.language -eq 'en') { $ui.En.IsChecked = $true } elseif ($now.language -eq 'es') { $ui.Es.IsChecked = $true }
         foreach ($r in $replayRows) { $r.IsChecked = $r.Tag2 -eq [string][int]$now.replay_seconds }
         $ui.Sound.IsChecked = $now.record_sound -ne '0'
+        for ($i = 0; $i -lt $limitRows.Count; $i++) { $limitRows[$i].IsChecked = $limits[$i][0] -eq [string][int]$now.record_limit }
+        $ui.AutoUpdate.IsChecked = $now.auto_update -eq '1'
         $st.Cfg = $now
     }
+    $st.Latest = ''; $st.Had = Get-InstalledVersion
+    $ui.Find.IsEnabled = [bool]$st.Had
     Update-Texts
+    if ($win.IsVisible) { Start-Auto }
 }
+# Automatic updates: looks for a new version without getting in the way and, if there is one and the game is closed, installs it
+function Start-Auto { if ($st.Had -and $st.Cfg.auto_update -eq '1' -and -not $st.Proc) { $st.Auto = $true; Start-Update $false } }
+function Get-InstalledVersion { if (-not $st.Cfg) { return '' }; $f = Join-Path $st.Mods 'MambaEditor.asi'; if (Test-Path -LiteralPath $f) { (Get-Item -LiteralPath $f).VersionInfo.FileVersion } else { '' } }
 function Save-Settings {
     try {
         $st.Cfg.language = $lang
@@ -272,7 +292,8 @@ function Save-Settings {
         Show-Status $(if (Test-GameOpen) { T 'Guardado. Cierra el juego y vuelve a abrirlo para que valga.' 'Saved. Close the game and open it again to apply it.' } else { T 'Guardado.' 'Saved.' }) '#9BE8A8'
     } catch { Show-Status (T "No se ha podido guardar: $($_.Exception.Message)" "Could not save: $($_.Exception.Message)") '#FF9A9A' }
 }
-$keyRows = @(); $replayRows = @()
+$keyRows = @(); $replayRows = @(); $limitRows = @()
+$limits = @('30', '30 s', '30 s'), @('60', '1 min', '1 min'), @('120', '2 min', '2 min'), @('180', '3 min', '3 min'), @('300', '5 min', '5 min'), @('0', 'Sin', 'None')
 if ($Configure) {
     $n = 0
     foreach ($k in $keyNames.Keys) {
@@ -288,6 +309,15 @@ if ($Configure) {
         $r.Add_Checked({ Set-Setting 'replay_seconds' (@('0', '15', '30', '60')[$ui.Replay.Children.IndexOf($this)]) })
         [void]$ui.Replay.Children.Add($r); $replayRows += $r
     }
+    foreach ($l in $limits) {
+        $r = New-Object Windows.Controls.RadioButton
+        $r.Style = $win.FindResource('Option'); $r.GroupName = 'limit'; $r.HorizontalContentAlignment = 'Center'; $r.Margin = '1,0,1,2'
+        if ($l[0] -eq '0') { $r.ToolTip = 'Sin límite / No limit' }
+        $r.Add_Checked({ Set-Setting 'record_limit' ($limits[$ui.Limit.Children.IndexOf($this)][0]) })
+        [void]$ui.Limit.Children.Add($r); $limitRows += $r
+    }
+    $ui.AutoUpdate.Add_Click({ Set-Setting 'auto_update' $(if ($ui.AutoUpdate.IsChecked) { '1' } else { '0' }) })
+    $ui.Find.Add_Click({ Start-Update ([bool]$st.Latest) })
     $ui.Videos.Add_Click({ Select-Folder 'export_folder' (T 'Dónde se guardan los vídeos exportados' 'Where exported videos are saved') })
     $ui.Clips.Add_Click({ Select-Folder 'clips' (T 'Dónde se guardan los clips. Los que ya tienes no se mueven.' 'Where clips are saved. The ones you already have are not moved.') })
     $ui.VideosReset.Add_Click({ Set-Setting 'export_folder' '' })
@@ -335,26 +365,52 @@ function Select-Other {
 
 # ---- install ----
 function Start-Install {
-    $a = "-NoProfile -ExecutionPolicy Bypass -File `"$console`" -Window -Language $lang -ViceHook "
+    $a = "-NoProfile -File `"$console`" -Window -Language $lang -ViceHook "
     $a += if (-not $ui.Hook.IsChecked) { 'keep' } elseif ($Uninstall) { 'delete' } else { 'included' }
     if ($Uninstall) { $a += " -Settings $(if ($ui.Ff.IsChecked) { 'delete' } else { 'keep' })" }
     $a += if ($st.Exe) { " -Exe `"$($st.Exe)`"" } else { " -Port $($st.Port)" }
     if (-not $Uninstall -and $ui.Ff.IsChecked -and -not $st.Ffmpeg) { $a += ' -Ffmpeg' }
+    Start-Script 'install' $a $(if ($Uninstall) { T 'Desinstalando...' 'Uninstalling...' } else { T 'Instalando...' 'Installing...' })
+}
+# Looks for a new version and, with $install, installs it (update.ps1)
+function Start-Update([bool]$install) {
+    if ($st.Proc) { return }
+    $a = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'update.ps1')`" -Window -Language $lang"
+    if (-not $install) { $a += ' -Check' }
+    $a += if ($st.Exe) { " -Exe `"$($st.Exe)`"" } else { " -Port $($st.Port)" }
+    $st.Done = $false; $st.Latest = ''
+    Start-Script $(if ($install) { 'update' } else { 'check' }) $a (T 'Buscando actualización...' 'Looking for updates...')
+}
+function Start-Script([string]$job, [string]$a, [string]$text) {
+    $st.Job = $job; $st.Lock = $job -eq 'install'
     $i = New-Object Diagnostics.ProcessStartInfo (Join-Path $PSHOME 'powershell.exe'), $a
-    $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true; $i.StandardOutputEncoding = [Text.Encoding]::UTF8
-    $st.Step = ''; $st.Error = ''; $st.Warn = @()
+    $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $st.Step = ''; $st.Info = ''; $st.Error = ''; $st.Warn = @()
     $st.Proc = [Diagnostics.Process]::Start($i)
     $st.Read = $st.Proc.StandardOutput.ReadLineAsync()
-    $ui.Options.IsEnabled = $false; $ui.Install.IsEnabled = $false
+    if ($job -eq 'check') { $ui.Ports.IsEnabled = $false; $ui.Find.IsEnabled = $false }  # the rest can be changed meanwhile
+    else { $ui.Options.IsEnabled = $false; $ui.Install.IsEnabled = $false }
     $ui.Bar.Visibility = 'Visible'; $ui.Bar.IsIndeterminate = $true
-    Show-Status $(if ($Uninstall) { T 'Desinstalando...' 'Uninstalling...' } else { T 'Instalando...' 'Installing...' })
+    Show-Status $text
     $timer.Start()
+}
+function Complete-Update([int]$code) {
+    if ($Configure) { $ui.Options.IsEnabled = $true; $ui.Ports.IsEnabled = $true; $ui.Find.IsEnabled = $true; $st.Had = Get-InstalledVersion }
+    if ($code -ne 2) { $st.Latest = '' }
+    $go = $st.Auto -and $code -eq 2; $st.Auto = $false
+    if ($go) { Start-Update $true; return }  # with the game running it only says so
+    Update-Texts
+    $warn = if ($st.Warn) { $st.Warn -join "`n" } else { '' }
+    if ($code -eq 0) { Show-Status ($st.Info + $(if ($warn) { "`n$warn" })) $(if ($warn) { '#FFD98A' } else { '#9BE8A8' }) }
+    elseif ($code -eq 2) { Show-Status $(if ($warn) { $warn } else { $st.Info }) $(if ($warn) { '#FFD98A' } else { '#F9F9F9' }) }
+    else { Show-Status $(if ($st.Error) { $st.Error } else { T "No se ha podido terminar (código $code)." "Could not finish (code $code)." }) '#FF9A9A' }
 }
 function Complete-Install([int]$code) {
     $timer.Stop()
     $st.Proc.Dispose(); $st.Proc = $null
     $ui.Bar.IsIndeterminate = $false; $ui.Bar.Visibility = 'Hidden'
     $ui.Install.IsEnabled = $true
+    if ($st.Job -ne 'install') { Complete-Update $code; return }
     $warn = if ($st.Warn) { "`n" + ($st.Warn -join "`n") } else { '' }
     if ($code -eq 0 -or $code -eq 3) {
         $st.Done = $true
@@ -363,6 +419,7 @@ function Complete-Install([int]$code) {
         if ($Uninstall) { $good = (T 'Desinstalado. Tus clips y vídeos no se han tocado.' 'Uninstalled. Your clips and videos have not been touched.') }
         else { $good = (T 'Instalado. Abre el juego con tu launcher y pulsa F4 para ver el menú.' 'Installed. Open the game with your launcher and press F4 to see the menu.') }
         Show-Status ($good + $warn) $(if ($warn) { '#FFD98A' } else { '#9BE8A8' })
+        if (-not $Uninstall -and (Get-EditorSettings $st.Mods).auto_update -eq '1') { Start-Update $true; $st.Done = $true }
     } else {
         $ui.Options.IsEnabled = $true
         $why = if ($st.Error) { $st.Error } else { T "No se ha podido terminar (código $code)." "Could not finish (code $code)." }
@@ -378,7 +435,7 @@ $timer.Add_Tick({
         if ($null -eq $l) { $st.Read = $null; break }
         if ($l -match '^@(\w+) (.*)$') {
             $text = $Matches[2]
-            switch ($Matches[1]) { 'step' { $st.Step = $text; Show-Status $text } 'warn' { $st.Warn += $text } 'error' { $st.Error = $text } }
+            switch ($Matches[1]) { 'step' { $st.Step = $text; Show-Status $text } 'warn' { $st.Warn += $text } 'error' { $st.Error = $text } 'latest' { $st.Latest = $text } 'lock' { $st.Lock = $true } { $_ -in 'info', 'done' } { $st.Info = $text } }
         }
         $st.Read = $st.Proc.StandardOutput.ReadLineAsync()
     }
@@ -394,7 +451,13 @@ $ui.Install.Add_Click({ if ($st.Done) { $win.Close() } elseif ($Configure) { Sav
 $ui.Close.Add_Click({ $win.Close() })
 $ui.Frame.Add_MouseLeftButtonDown({ $win.DragMove() })
 # It does not close while copying. If only ffmpeg is left it does: the editor is installed and the download goes on by itself.
-$win.Add_Closing({ if ($st.Proc -and $st.Step -notmatch 'ffmpeg') { $_.Cancel = $true } })
+# While it looks for a new version or downloads it, closing cancels it: nothing has been installed yet.
+$win.Add_Closing({
+    if (-not $st.Proc) { return }
+    if ($st.Lock) { if ($st.Step -notmatch 'ffmpeg') { $_.Cancel = $true } }
+    else { $timer.Stop(); try { $st.Proc.Kill() } catch {} }
+})
+if ($Configure) { $win.Add_ContentRendered({ Start-Auto }) }
 
 $first = 0
 for ($i = 0; $i -lt $ports.Count -and -not $first; $i++) { if ($found[$i]) { $first = $i + 1 } }
@@ -411,5 +474,5 @@ if ($NoShow) { return }
 } catch {
     if ($NoShow) { throw }
     # No window: the same script, in a visible console
-    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$console`""
+    Start-Process powershell.exe -ArgumentList "-NoProfile -NoExit -File `"$console`""
 }

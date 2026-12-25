@@ -1,4 +1,4 @@
-﻿# Mamba Editor - shared by the installer (install.ps1), the uninstaller (uninstall.ps1), the settings (configure.ps1) and their window (window.ps1).
+﻿# Mamba Editor - shared by the installer (install.ps1), the uninstaller (uninstall.ps1), the settings (configure.ps1), the updates (update.ps1) and their window (window.ps1).
 $local = $env:LOCALAPPDATA
 
 # Language of the texts: Spanish if Windows is in Spanish, English otherwise
@@ -47,7 +47,7 @@ function Test-Winget { [bool](Get-Command winget -CommandType Application -Error
 
 # ---- settings of the editor (mambaeditor.ini) ----
 # The ones that can be changed from outside, with their default value and the name they had up to 0.9.1
-$settingDefaults = [ordered]@{ language = ''; export_folder = ''; clips = ''; key_menu = '115'; key_record = '113'; key_discard = '114'; key_noclip = '112'; key_save_replay = '116'; replay_seconds = '0'; record_sound = '1' }
+$settingDefaults = [ordered]@{ language = ''; export_folder = ''; clips = ''; key_menu = '115'; key_record = '113'; key_discard = '114'; key_noclip = '112'; key_save_replay = '116'; replay_seconds = '0'; record_sound = '1'; record_limit = '60'; auto_update = '0' }
 $settingOld = @{ language = 'idioma'; export_folder = 'carpeta_exportar'; key_menu = 'tecla_menu'; key_record = 'tecla_grabar'; key_discard = 'tecla_descartar'; key_noclip = 'tecla_noclip'; key_save_replay = 'tecla_guardar_repeticion'; replay_seconds = 'repeticion_segundos'; record_sound = 'grabar_sonido' }
 $bytes = [Text.Encoding]::GetEncoding(28591)  # one letter per byte: what is not changed in the file stays as it was
 function Get-SettingLine([string]$key) { [regex]("(?m)^[ \t]*(?:$key$(if ($settingOld[$key]) { '|' + $settingOld[$key] }))[ \t]*=[ \t]*([^\r\n]*)") }
@@ -88,7 +88,6 @@ function Get-MenuImage([string]$name) {
         if ([Text.Encoding]::ASCII.GetString($script:pak, $e, 32).TrimEnd([char]0) -ne $name) { continue }
         $b = New-Object byte[] ([BitConverter]::ToUInt32($script:pak, $e + 36))
         [Array]::Copy($script:pak, $script:pakAt + [BitConverter]::ToUInt32($script:pak, $e + 32), $b, 0, $b.Length)
-        for ($k = 0; $k -lt 64; $k++) { $b[$k] = $b[$k] -bxor 0xA5 }
         return , $b
     }
     throw "No image $name"
@@ -97,10 +96,10 @@ function Get-MenuImage([string]$name) {
 # ---- what the editor leaves in the mods folder ----
 # Inside MambaEditor: files of the program and files of the user. Up to 0.9.1 their names were in Spanish.
 $oldDataFiles = 'eventos.tsv', 'estados.tsv', 'ropa.tsv', 'vehiculos.tsv', 'vestuario.tsv', 'idioma_es.tsv', 'reabrir.ps1'
-$programFiles = $oldDataFiles + @('anims.dat', 'cutscenes.tsv', 'events.tsv', 'props.tsv', 'states.tsv', 'clothes.tsv', 'vehicles.tsv', 'wardrobe.tsv', 'language_es.tsv', 'licenses.md',
+$programFiles = $oldDataFiles + @('anims.dat', 'cutscenes.tsv', 'events.tsv', 'props.tsv', 'states.tsv', 'clothes.tsv', 'vehicles.tsv', 'wardrobe.tsv', 'peds.tsv', 'peds.dat', 'language_es.tsv', 'licenses.md',
     'export_pending.txt', 'export_done.txt', 'export.wav', 'light.tmp', 'reopen.ps1',
     'console\request.txt', 'console\response.txt', 'console\response.tmp', 'consola\request.txt', 'consola\response.txt', 'consola\response.tmp')
-$userFiles = 'mambaeditor.ini', 'mambaeditor.ini.old', 'mambaeditor.ini.tmp', 'favorites.txt', 'options.txt', 'seen_doors.txt', 'saved_vehicles.tsv', 'saved_clothes.tsv', 'vehicle_versions.tsv', 'muted',
+$userFiles = 'mambaeditor.ini', 'mambaeditor.ini.old', 'mambaeditor.ini.tmp', 'favorites.txt', 'options.txt', 'seen_doors.txt', 'saved_vehicles.tsv', 'saved_clothes.tsv', 'saved_characters.tsv', 'vehicle_versions.tsv', 'muted',
     'favoritos.txt', 'opciones.txt', 'puertas_vistas.txt', 'vehiculos_guardados.tsv', 'vestuario_guardado.tsv', 'versiones_coche.tsv', 'silenciado'
 $logPattern = '^(MambaEditor|ffmpeg|game|juego)\.log'
 $asiPattern = '^MambaEditor\.asi\.'

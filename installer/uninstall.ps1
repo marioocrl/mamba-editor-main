@@ -2,7 +2,7 @@
 # Clips, videos and ffmpeg are never touched.
 #   no arguments  asks in the console (the window is window.ps1 -Uninstall)
 #   -Port, -Exe   where it is installed: port number, or the .exe of one that is in another folder
-#   -Settings     delete | keep: settings, favorites and saved clothes and vehicles; without it, keep (or asks)
+#   -Settings     delete | keep: settings, favorites and saved clothes, characters and vehicles; without it, keep (or asks)
 #   -ViceHook     delete | keep: without it, it is only deleted if it is the included one and there are no other mods
 #   -Language     es | en: language of the messages; without it, the one of the editor
 #   -Window       used by window.ps1: every message is printed with its kind in front
@@ -34,7 +34,7 @@ if ($ask) {
     Say 'step' $mods
     if ((Read-Host (T '  ¿Desinstalar Mamba Editor? (S/N)' '  Uninstall Mamba Editor? (Y/N)')) -notmatch '^\s*[sSyY]') { exit 0 }
     if (-not $Settings) {
-        $Settings = if ((Read-Host (T '  ¿Borrar también tus ajustes, favoritos, ropa y vehículos guardados? (S/N)' '  Delete your settings, favorites and saved clothes and vehicles too? (Y/N)')) -match '^\s*[sSyY]') { 'delete' } else { 'keep' }
+        $Settings = if ((Read-Host (T '  ¿Borrar también tus ajustes, favoritos, ropa, personajes y vehículos guardados? (S/N)' '  Delete your settings, favorites and saved clothes, characters and vehicles too? (Y/N)')) -match '^\s*[sSyY]') { 'delete' } else { 'keep' }
     }
 }
 if (-not $ViceHook) { $ViceHook = if ((Get-HookState $mods) -eq 'same' -and -not $others) { 'delete' } else { 'keep' } }

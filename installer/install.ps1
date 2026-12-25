@@ -26,14 +26,18 @@ function Move-Aside([string]$p, [string]$suffix, [string]$dir = '') {
         $script:aside = Join-Path $dir $n
     }
 }
+# The user decides what to do with the antivirus: here it is only said where to look
+function Get-MissingText([string]$f) {
+    T "Falta $f. Descomprime la carpeta completa. Si ya lo está, mira el historial de protección de tu antivirus: puede haberlo apartado (README.txt, ANTIVIRUS)." "$f is missing. Extract the whole folder. If it is already extracted, look at the protection history of your antivirus: it may have set it aside (README.txt, ANTIVIRUS)."
+}
 # Keeps only the most recent files that match the pattern (the date is in the name)
 function Limit-Files([string]$dir, [string]$pattern, [int]$max) {
     Get-ChildItem -LiteralPath $dir -File | Where-Object Name -match $pattern |
         Sort-Object Name -Descending | Select-Object -Skip $max | Remove-Item -Force
 }
 
-foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\language_es.tsv') {
-    if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Here (T "Falta $f. Descomprime la carpeta completa antes de instalar." "$f is missing. Extract the whole folder before installing.") }
+foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\peds.tsv', 'data\peds.dat', 'data\language_es.tsv') {
+    if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Here (Get-MissingText $f) }
 }
 $version = (Get-Item -LiteralPath (Join-Path $src 'MambaEditor.asi')).VersionInfo.FileVersion
 
@@ -49,6 +53,7 @@ if ($ask) {
     }
     $Port = Read-Port (T '¿Qué port usas?' 'Which port do you use?') { Test-Port $args[0] } (T 'encontrado en este PC' 'found on this PC')
 }
+if ($Port -eq 6 -and -not $Exe) { $Exe = Select-Exe }
 $mods = Resolve-Mods $Port $Exe
 Assert-GameClosed
 
@@ -72,7 +77,7 @@ try {
         Get-ChildItem -LiteralPath $before -File | Where-Object { -not (Test-Path -LiteralPath (Join-Path $versions $_.Name)) } | Move-Item -Destination $versions
         if (-not (Get-ChildItem -LiteralPath $before -Force)) { Remove-Item -LiteralPath $before }
     }
-    foreach ($n in $oldDataFiles + @('logs\juego.log', 'logs\juego.log.err')) { Remove-Item -LiteralPath (Join-Path $data $n) -Force -ErrorAction SilentlyContinue }
+    foreach ($n in $oldDataFiles + @('reopen.ps1', 'logs\juego.log', 'logs\juego.log.err')) { Remove-Item -LiteralPath (Join-Path $data $n) -Force -ErrorAction SilentlyContinue }
     # Up to 0.9.4 the images were loose files. Now they are inside MambaEditor.asi.
     $ui = Join-Path $data 'ui'
     if (Test-Path -LiteralPath $ui) {
@@ -108,8 +113,7 @@ try {
     if ($Language) { Set-EditorSettings $mods @{ language = $Language } }
     if (Test-Path -LiteralPath $asi) { Move-Aside $asi ".$stamp" $versions; $old = $script:aside }
     Copy-Item -LiteralPath $newAsi -Destination $asi
-    Get-ChildItem -LiteralPath $data -Recurse -File | Unblock-File
-    Unblock-File -LiteralPath $asi, $hook
+    foreach ($f in $asi, $hook) { if (-not (Test-Path -LiteralPath $f)) { throw (Get-MissingText (Split-Path $f -Leaf)) } }
     if ((Get-Sha $asi) -ne (Get-Sha $newAsi)) { throw (T 'La copia no coincide con el original.' 'The copy does not match the original.') }
     Limit-Files $versions '^MambaEditor\.asi\.\d{8}-\d{6}' 3
 } catch {
@@ -142,5 +146,10 @@ Say 'done' (T "Mamba Editor $version instalado." "Mamba Editor $version installe
 if (-not $Window) {
     Write-Host (T '  Abre el juego con tu launcher. F4: menú. F2: grabar. F1: noclip.' '  Open the game with your launcher. F4: menu. F2: record. F1: noclip.')
     Write-Host ''
+    # Automatic updates, if they are on in the settings. window.ps1 does it by itself.
+    if ((Get-EditorSettings $mods).auto_update -eq '1') {
+        $where = if ($Exe) { @{ Exe = $Exe } } else { @{ Port = $Port } }
+        & (Join-Path $src 'update.ps1') @where -Language $lang
+    }
 }
 exit $code
