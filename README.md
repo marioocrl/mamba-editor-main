@@ -34,8 +34,9 @@ are kept unless you check their box.
 
 | Port | Status |
 |---|---|
-| LarpCity | The one used for testing |
-| Vodka, Vodka-RDNA, Larp More Better, Darner | Not tested |
+| Vodka | The one used for testing |
+| LarpCity | Tested with earlier versions, not with the latest |
+| Vodka-RDNA, Larp More Better, Darner | Not tested |
 | Another folder | Choose its `.exe` by hand |
 
 ## Keys
