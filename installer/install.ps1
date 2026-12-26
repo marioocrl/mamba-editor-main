@@ -36,7 +36,7 @@ function Limit-Files([string]$dir, [string]$pattern, [int]$max) {
         Sort-Object Name -Descending | Select-Object -Skip $max | Remove-Item -Force
 }
 
-foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\peds.tsv', 'data\peds.dat', 'data\language_es.tsv') {
+foreach ($f in 'MambaEditor.asi', 'ViceHook.dll', 'data\anims.dat', 'data\cutscenes.tsv', 'data\events.tsv', 'data\props.tsv', 'data\states.tsv', 'data\clothes.tsv', 'data\vehicles.tsv', 'data\wardrobe.tsv', 'data\peds.tsv', 'data\peds.dat', 'data\accounts.dat', 'data\language_es.tsv') {
     if (-not (Test-Path -LiteralPath (Join-Path $src $f))) { Stop-Here (Get-MissingText $f) }
 }
 $version = (Get-Item -LiteralPath (Join-Path $src 'MambaEditor.asi')).VersionInfo.FileVersion

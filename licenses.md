@@ -622,5 +622,7 @@ Projects and people whose work served as a reference or a tool:
   the Kerosene code builds on.
 - **ViceViewerVI** and **OpenVI-CE**, for the public list of model names.
 
+The profile pictures and user names of the Social Media effect (`accounts.dat`) come from the game and belong to Rockstar Games.
+
 Grand Theft Auto and GTA VI are trademarks of Take-Two Interactive. Mamba Editor is not affiliated with Rockstar Games or
 Take-Two Interactive.

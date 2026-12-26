@@ -96,7 +96,7 @@ function Get-MenuImage([string]$name) {
 # ---- what the editor leaves in the mods folder ----
 # Inside MambaEditor: files of the program and files of the user. Up to 0.9.1 their names were in Spanish.
 $oldDataFiles = 'eventos.tsv', 'estados.tsv', 'ropa.tsv', 'vehiculos.tsv', 'vestuario.tsv', 'idioma_es.tsv', 'reabrir.ps1'
-$programFiles = $oldDataFiles + @('anims.dat', 'cutscenes.tsv', 'events.tsv', 'props.tsv', 'states.tsv', 'clothes.tsv', 'vehicles.tsv', 'wardrobe.tsv', 'peds.tsv', 'peds.dat', 'language_es.tsv', 'licenses.md',
+$programFiles = $oldDataFiles + @('anims.dat', 'cutscenes.tsv', 'events.tsv', 'props.tsv', 'states.tsv', 'clothes.tsv', 'vehicles.tsv', 'wardrobe.tsv', 'peds.tsv', 'peds.dat', 'accounts.dat', 'language_es.tsv', 'licenses.md',
     'export_pending.txt', 'export_done.txt', 'export.wav', 'light.tmp', 'reopen.ps1',
     'console\request.txt', 'console\response.txt', 'console\response.tmp', 'consola\request.txt', 'consola\response.txt', 'consola\response.tmp')
 $userFiles = 'mambaeditor.ini', 'mambaeditor.ini.old', 'mambaeditor.ini.tmp', 'favorites.txt', 'options.txt', 'seen_doors.txt', 'saved_vehicles.tsv', 'saved_clothes.tsv', 'saved_characters.tsv', 'vehicle_versions.tsv', 'muted',

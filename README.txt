@@ -40,6 +40,7 @@ From the console: "Configure Mamba Editor.bat" -Port 1 -Update check   (or -Upda
 
 RECORDING
 F2 starts recording and F2 again saves. F3 discards.
+In crowded places the picture stops for about a second when you start and when you save: the editor looks around so that everybody is recorded.
 When the time limit is reached, the clip is saved and another recording starts by itself, without stopping. F3 only discards the one that
 is being recorded, not the ones already saved.
 A recording of less than 3 seconds is not saved.
@@ -69,6 +70,7 @@ The mouse wheel changes the speed. When you leave it you land on the ground belo
 MODEL CHANGER (Player Options)
 You become any character of the game. They are sorted by category; B searches by name in all of them.
 The character replaces the one you were, in the same place or the same vehicle. Choose Jason or Lucia to go back.
+You keep your money, your weapons and your items. Jason and Lucia each have their own.
 Enter  Become that character          Q and E  Turn the character
 Left and right arrows, on the character you are in the list or in Appearance, go through the looks it has in the game (32,540 in all).
 Clothes      The garments of that character. Animals change only with Appearance.
@@ -82,8 +84,9 @@ ANIMATIONS & CUTSCENES (inside the F4 menu)
 Enter  Play                  F  Add to or remove from favorites
 B      Search by name        X  Stop
 L      Loop the animation
-T      In events, go to where it happens
-Left and right arrows: in events, change category. PgUp and PgDn: move ten at a time.
+PgUp and PgDn: move ten at a time.
+Events are sorted by section: police, gangs, robberies, animals, beach... Enter takes you about 20 m away from the event and starts it.
+You can repeat an event as many times as you want: choose it again.
 Favorites are saved in mods\MambaEditor\favorites.txt.
 
 FREE CAMERA (in the clip editor)
@@ -100,9 +103,14 @@ Mount Type   Attaches the camera to the chest (Bodycam), the right hand or the l
 Blend Mode   How it goes to the next marker: Cut, Linear (straight, same speed) or Smooth (one curve through all the markers).
 Shake   Type, strength and speed. A new marker keeps the shake of the previous one.
 
+EFFECTS (Effects tab)
+The filters are Security camera, Bodycam and Social Media. Saturation, contrast, brightness, vignette and fades work with any of them, or alone.
+
 SOCIAL MEDIA (Effects tab, last filter)
 The video as a square post: the sides are the same image, blurred, and below go the profile picture, the user, the "Follow" button and the text.
-They are chosen below the filter: user, text (two lines), emoji, profile picture (logo or first letter) and button.
+They are chosen below the filter: user, text (two lines), emoji, profile picture and button.
+Left and right on the user go through 2,821 user names of the social network of the game, and Enter writes your own. The profile picture can be the logo, the first letter or
+one of 474 of the game. Hold Shift to go faster.
 
 BODYCAM (Effects tab)
 The day, the month, the camera number and its code appear below the filter. The hour and the minute are those of the clip, or the ones chosen in the Clip tab.
@@ -111,10 +119,13 @@ WHERE EVERYTHING IS SAVED
 Clips and projects  Desktop\Mamba Editor\clips
 Exported videos     Videos\Mamba Editor
 Settings            mods\MambaEditor\mambaeditor.ini (in the folder of your port)
+Clips from earlier versions still open. Clips recorded with 0.9.11 do not open in earlier versions of the editor.
 
 EXPORT VIDEO
 It needs ffmpeg. The installer installs it if you leave it checked. To do it by hand, in a command window:
 winget install ffmpeg
+The video looks the same as the clip in the editor, with its effects, fades and bars.
+Motion blur: No or x2. With x2 the video takes several times longer to export.
 
 PORTS
 The editor is tested on Vodka. This version has not been tested on LarpCity, Vodka-RDNA, Larp More Better or Darner.
